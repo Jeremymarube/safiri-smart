@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# SafiriSmart client
 
-## Getting Started
+SafiriSmart is a Nairobi public transport information MVP built with the Next.js App Router, JavaScript and Tailwind CSS v4.
 
-First, run the development server:
+## Run locally
+
+Use Node.js 20.9 or newer (required by the installed Next.js version), then install dependencies and start the development server:
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Public pages
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `/` — home and quick journey search
+- `/routes` and `/routes/[slug]` — route explorer and details
+- `/journey-planner` — sample route matching
+- `/alerts` — illustrative community updates
+- `/reports` — browser-local demo report submission
+- `/about` — product and data context
 
-## Learn More
+Route, fare and alert samples live in `src/data/nairobi.js`; route lookup and reporting are kept in `src/services/` so the mock implementation can be replaced without coupling UI components to an API. Set `NEXT_PUBLIC_API_URL` to configure the shared JSON request helper in `src/services/api.js` when a Flask API is available. The MVP does not send report submissions to a server.
 
-To learn more about Next.js, take a look at the following resources:
+## Appearance and MVP scope
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The navigation theme toggle switches between light and dark mode. First visits follow the operating-system theme; an explicit choice is saved in this browser and remains active across visits. If no choice is saved, the page follows operating-system theme changes.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Authentication and admin/operator/passenger workspaces are not part of this public commuter MVP; those routes return the shared not-found page and are not linked from the public navigation.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+All route, fare and alert content is illustrative. Confirm current service information with a local operator before travel.
