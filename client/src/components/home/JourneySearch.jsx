@@ -3,12 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Icon from "../ui/Icon";
-import { locationOptions } from "../../data/nairobi";
 
 export default function JourneySearch() {
   const router = useRouter();
-  const [origin, setOrigin] = useState("CBD / Kencom");
-  const [destination, setDestination] = useState("Westlands");
+  const [origin, setOrigin] = useState("");
+  const [destination, setDestination] = useState("");
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -20,23 +19,25 @@ export default function JourneySearch() {
     <form className="search-panel" onSubmit={handleSubmit}>
       <div className="field">
         <label htmlFor="quick-origin">Starting point</label>
-        <select
+        <input
           id="quick-origin"
+          maxLength={120}
+          placeholder="Enter a starting point"
+          required
           value={origin}
           onChange={(event) => setOrigin(event.target.value)}
-        >
-          {locationOptions.map((location) => <option key={location}>{location}</option>)}
-        </select>
+        />
       </div>
       <div className="field">
         <label htmlFor="quick-destination">Destination</label>
-        <select
+        <input
           id="quick-destination"
+          maxLength={120}
+          placeholder="Enter a destination"
+          required
           value={destination}
           onChange={(event) => setDestination(event.target.value)}
-        >
-          {locationOptions.map((location) => <option key={location}>{location}</option>)}
-        </select>
+        />
       </div>
       <button className="btn" type="submit">
         <Icon name="search" size={17} /> Find a journey

@@ -44,6 +44,7 @@ export default function Navbar() {
 
         <div className="nav-actions">
           <ThemeToggle />
+          <Link className="text-link desktop-cta" href="/login">Sign in</Link>
           <Link className="btn desktop-cta" href="/reports">
             <Icon name="warning" size={16} />
             Report an issue
@@ -77,6 +78,12 @@ export default function Navbar() {
           ))}
           <Link href="/reports" onClick={() => setMenuOpen(false)}>
             Report an issue
+          </Link>
+          <Link href="/login" onClick={() => setMenuOpen(false)}>
+            Sign in
+          </Link>
+          <Link href="/register" onClick={() => setMenuOpen(false)}>
+            Create an account
           </Link>
         </nav>
       )}

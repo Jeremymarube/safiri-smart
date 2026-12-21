@@ -1,12 +1,36 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import Icon from "../ui/Icon";
+import RouteMap from "../routes/RouteMap";
+import { apiRequest, isApiConfigured } from "../../services/api";
 
 export default function JourneyResults({ routes, origin, destination }) {
+  const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function saveJourney(routeId) {
+    setSaving(true);
+    setMessage("");
+    try {
+      await apiRequest("/api/v1/journeys", {
+        method: "POST",
+        body: JSON.stringify({ route_id: routeId, origin, destination }),
+      });
+      setMessage("Journey added to your history.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Journey could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (!routes.length) {
     return (
       <div className="empty-state">
-        <strong>No direct sample route found</strong>
-        Try a nearby stage or browse all Nairobi routes for more options.
+        <strong>No approved route found</strong>
+        Try a nearby stage or browse the available route listings.
         <div style={{ marginTop: 14 }}>
           <Link className="text-link" href="/routes">Browse routes <Icon name="arrowRight" size={15} /></Link>
         </div>
@@ -20,7 +44,7 @@ export default function JourneyResults({ routes, origin, destination }) {
         <article className="card detail-card" key={route.slug}>
           <div className="route-card-top">
             <span className="route-number">Route {route.number}</span>
-            <span className="status-pill">Illustrative guide</span>
+            <span className="status-pill">Admin-reviewed listing</span>
           </div>
           <h3 style={{ margin: "16px 0 7px", color: "var(--primary-dark)", fontSize: 20 }}>
             {route.name}
@@ -28,19 +52,28 @@ export default function JourneyResults({ routes, origin, destination }) {
           <p className="form-hint">{origin} → {destination} · {route.duration}</p>
           <div className="info-list" style={{ marginTop: 15 }}>
             <div className="info-row">
-              <span>Estimated fare range</span>
-              <strong>KSh {route.fareMin}–{route.fareMax}</strong>
+              <span>Last reviewed fare estimate</span>
+              <strong>{route.fareMin > 0 && route.fareMax > 0 ? `KSh ${route.fareMin}–${route.fareMax}` : "Not available"}</strong>
             </div>
             <div className="info-row">
               <span>Route stages</span>
               <strong>{route.via.join(" · ")}</strong>
             </div>
           </div>
+          {route.stages?.filter((stage) => Number.isFinite(stage.latitude) && Number.isFinite(stage.longitude)).length >= 2 && (
+            <RouteMap stages={route.stages} />
+          )}
           <Link className="text-link" href={`/routes/${route.slug}`} style={{ marginTop: 16 }}>
             View route details <Icon name="arrowRight" size={15} />
           </Link>
+          {isApiConfigured && (
+            <button className="btn btn-secondary" type="button" disabled={saving} onClick={() => saveJourney(route.id)} style={{ marginTop: 14 }}>
+              {saving ? "Saving…" : "Add to journey history"}
+            </button>
+          )}
         </article>
       ))}
+      {message && <p className="form-hint" role="status">{message}</p>}
     </div>
   );
 }

@@ -31,8 +31,8 @@ async function JourneyPlannerForm({ searchParams }) {
   const params = await searchParams;
   return (
     <JourneyForm
-      initialOrigin={params?.from ?? "CBD / Kencom"}
-      initialDestination={params?.to ?? "Westlands"}
+      initialOrigin={params?.from ?? ""}
+      initialDestination={params?.to ?? ""}
     />
   );
 }

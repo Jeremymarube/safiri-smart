@@ -1,5 +1,6 @@
 import Script from "next/script";
 import { ThemeProvider } from "../context/ThemeContext";
+import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
 const themeBootstrap = `(() => {

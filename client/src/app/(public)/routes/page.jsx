@@ -1,13 +1,34 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import RouteCard from "../../../components/routes/RouteCard";
 import Icon from "../../../components/ui/Icon";
-import { findRoutes } from "../../../services/routeService";
+import { fetchRoutes, findRoutes } from "../../../services/routeService";
 
 export default function RoutesPage() {
   const [query, setQuery] = useState("");
-  const routes = useMemo(() => findRoutes(query), [query]);
+  const [availableRoutes, setAvailableRoutes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetchRoutes()
+      .then((routes) => {
+        if (active) setAvailableRoutes(routes);
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Routes could not be loaded.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const routes = useMemo(() => findRoutes(query, availableRoutes), [query, availableRoutes]);
 
   return (
     <main>
@@ -15,7 +36,7 @@ export default function RoutesPage() {
         <div className="container">
           <span className="eyebrow"><span className="eyebrow-dot" />Nairobi route guide</span>
           <h1>Find your way around</h1>
-          <p>Search a route number, starting point or destination. Fares and details are illustrative and can change on the day.</p>
+          <p>Search a route number, starting point or destination. Confirm current fares and service details before travelling.</p>
         </div>
       </section>
       <section className="section">
@@ -35,19 +56,22 @@ export default function RoutesPage() {
               {routes.length} {routes.length === 1 ? "route" : "routes"}
             </p>
           </div>
-          {routes.length ? (
+          {error && <p className="form-error" role="alert">{error}</p>}
+          {loading ? (
+            <p className="card detail-card" role="status">Loading route listings…</p>
+          ) : routes.length ? (
             <div className="route-grid">
               {routes.map((route) => <RouteCard key={route.slug} route={route} />)}
             </div>
           ) : (
             <div className="empty-state">
-              <strong>No matching routes yet</strong>
-              Try a nearby stage or a different spelling.
+              <strong>{error ? "Route listings are unavailable" : "No matching reviewed routes"}</strong>
+              {error || "Try a nearby stage or a different spelling."}
             </div>
           )}
           <div className="notice" style={{ marginTop: 24 }}>
             <Icon name="info" size={18} />
-            Route details are sample information for this MVP, not live operator data. Confirm your route and fare locally.
+            Route and fare information is reviewed before publishing, but can change. Confirm details with your operator.
           </div>
         </div>
       </section>

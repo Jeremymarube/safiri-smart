@@ -1,22 +1,15 @@
-const REPORTS_STORAGE_KEY = "safiri-smart-reports";
+import { apiRequest } from "./api";
 
-export function submitReport(report) {
-  if (typeof window === "undefined") {
-    throw new Error("Reports can only be submitted from the browser.");
-  }
-
-  const savedReports = JSON.parse(
-    window.localStorage.getItem(REPORTS_STORAGE_KEY) || "[]",
-  );
-  const newReport = {
-    ...report,
-    id: `report-${Date.now()}`,
-    submittedAt: new Date().toISOString(),
-  };
-  window.localStorage.setItem(
-    REPORTS_STORAGE_KEY,
-    JSON.stringify([newReport, ...savedReports]),
-  );
-
-  return newReport;
+export async function submitReport(report) {
+  const response = await apiRequest("/api/v1/reports", {
+    method: "POST",
+    body: JSON.stringify({
+      report_type: report.type,
+      route_id: report.routeId || undefined,
+      location: report.location,
+      details: report.details,
+      anonymous: report.anonymous,
+    }),
+  });
+  return response.report;
 }

@@ -15,7 +15,7 @@ export default function AlertCard({ alert }) {
           <span>{alert.category} · {alert.severity}</span>
         </div>
       </div>
-      <span className="illustrative"><Icon name="info" size={13} />Sample update</span>
+      <span className="illustrative"><Icon name="info" size={13} />Published update</span>
     </article>
   );
 }

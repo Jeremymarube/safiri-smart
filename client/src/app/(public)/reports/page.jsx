@@ -21,9 +21,11 @@ export default function ReportsPage() {
           <aside className="detail-main">
             <div className="card detail-card">
               <span className="step-icon"><span aria-hidden="true">i</span></span>
-              <h2 style={{ marginTop: 18 }}>A note about this demo</h2>
+              <h2 style={{ marginTop: 18 }}>{process.env.NEXT_PUBLIC_API_URL ? "How submissions work" : "A note about this demo"}</h2>
               <p className="form-hint">
-                Submissions are stored only in this browser for this MVP demo. They are not sent to an operator or emergency service.
+                {process.env.NEXT_PUBLIC_API_URL
+                  ? "Submissions are sent to SafiriSmart for review. They are not an emergency service."
+                  : "Without a configured backend, submissions are stored only in this browser and are not monitored for emergencies."}
               </p>
             </div>
             <div className="notice">

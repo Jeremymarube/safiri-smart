@@ -52,11 +52,11 @@ export default function Hero() {
           </div>
           <div className="floating-card route-status">
             <span className="floating-icon"><Icon name="bus" size={19} /></span>
-            <span><small>Popular route</small><strong>CBD → Westlands</strong></span>
+            <span><small>Route information</small><strong>Browse reviewed listings</strong></span>
           </div>
           <div className="floating-card fare-status">
             <span className="floating-icon"><Icon name="check" size={18} /></span>
-            <span><small>Fare guide</small><strong>From KSh 50</strong></span>
+            <span><small>Before you travel</small><strong>Confirm fares locally</strong></span>
           </div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { routeData } from "../../data/nairobi";
+import { useEffect, useState } from "react";
+import { fetchRoutes } from "../../services/routeService";
 import { submitReport } from "../../services/reportService";
 
 const reportTypes = [
@@ -12,27 +12,41 @@ const reportTypes = [
 ];
 
 export default function ReportForm() {
+  const [routes, setRoutes] = useState([]);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(event) {
+  useEffect(() => {
+    fetchRoutes().then(setRoutes).catch((loadError) => {
+      setRoutes([]);
+      setError(loadError instanceof Error ? loadError.message : "Routes could not be loaded.");
+    });
+  }, []);
+
+  async function handleSubmit(event) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     const report = {
       type: formData.get("type"),
       route: formData.get("route"),
+      routeId: Number(formData.get("route")) || null,
       location: formData.get("location").trim(),
       details: formData.get("details").trim(),
       anonymous: formData.get("anonymous") === "on",
     };
 
+    setSubmitting(true);
     try {
-      submitReport(report);
+      await submitReport(report);
       setError("");
       setSubmitted(true);
-      event.currentTarget.reset();
+      form.reset();
     } catch (submissionError) {
       setError(submissionError instanceof Error ? submissionError.message : "Your report could not be saved.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -41,7 +55,7 @@ export default function ReportForm() {
       <div className="success-panel" role="status">
         <span className="step-icon"><span aria-hidden="true">✓</span></span>
         <h2>Thanks for sharing what you noticed.</h2>
-        <p>Your demo report has been saved in this browser. It is not sent to an operator and is not monitored for emergencies.</p>
+        <p>Your report was submitted to SafiriSmart for review. Reports are not monitored for emergencies.</p>
         <button className="btn btn-secondary" onClick={() => setSubmitted(false)} style={{ marginTop: 18 }} type="button">
           Submit another update
         </button>
@@ -63,8 +77,8 @@ export default function ReportForm() {
           <label htmlFor="report-route">Route (optional)</label>
           <select id="report-route" name="route" defaultValue="">
             <option value="">Choose a route</option>
-            {routeData.map((route) => (
-              <option key={route.slug} value={route.name}>{route.number} · {route.name}</option>
+            {routes.map((route) => (
+            <option key={route.slug} value={route.id ?? route.slug}>{route.number} · {route.name}</option>
             ))}
           </select>
         </div>
@@ -90,7 +104,7 @@ export default function ReportForm() {
         </label>
       </div>
       {error && <p className="form-error" role="alert" style={{ fontSize: 13 }}>{error}</p>}
-      <button className="btn" style={{ marginTop: 20 }} type="submit">Submit report</button>
+      <button className="btn" disabled={submitting} style={{ marginTop: 20 }} type="submit">{submitting ? "Submitting…" : "Submit report"}</button>
     </form>
   );
 }
