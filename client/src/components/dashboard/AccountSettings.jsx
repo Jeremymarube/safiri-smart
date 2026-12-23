@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "../../services/api";
+import { markFormClean } from "../navigation/BackButton";
 
 const PREFERENCE_LABELS = [
   ["travel_alerts", "Travel alerts", "Important updates that may affect your usual routes."],
@@ -52,6 +53,7 @@ export default function AccountSettings({ user, onUpdated }) {
 
   async function savePreferences(event) {
     event.preventDefault();
+    const form = event.currentTarget;
     setPreferencesError("");
     setPreferencesMessage("");
     setSavingPreferences(true);
@@ -62,6 +64,7 @@ export default function AccountSettings({ user, onUpdated }) {
       });
       setPreferences(response.preferences);
       onUpdated({ ...user, preferences: response.preferences });
+      markFormClean(form);
       setPreferencesMessage("Your notification preferences have been saved.");
     } catch (requestError) {
       setPreferencesError(requestError instanceof Error ? requestError.message : "Preferences could not be saved.");

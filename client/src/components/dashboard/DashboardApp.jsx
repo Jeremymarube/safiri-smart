@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ThemeToggle from "../layout/ThemeToggle";
+import BackButton from "../navigation/BackButton";
 import AccountSettings from "./AccountSettings";
 import AdminFareReview from "./AdminFareReview";
 import ProfileSettings from "./ProfileSettings";
@@ -825,6 +826,7 @@ export default function DashboardApp({ role, initialSection = "overview" }) {
         <header className="dash-topbar">
           <div className="dash-topbar-left">
             <button className="dash-menu-toggle" type="button" aria-label={mobileOpen ? "Close menu" : "Open menu"} aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)}><Glyph name={mobileOpen ? "close" : "menu"} size={20} /></button>
+            <BackButton fallbackHref={initialSection === "overview" ? "/" : `/${role}/dashboard`} />
             <div className="dash-breadcrumb"><span>Workspace</span><span>/</span><strong>{active === "overview" ? "Overview" : workspace.nav.find(([id]) => id === active)?.[1]}</strong></div>
           </div>
           <div className="dash-topbar-actions">

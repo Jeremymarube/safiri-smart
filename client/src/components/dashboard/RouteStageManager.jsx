@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import RouteMap from "../routes/RouteMap";
+import BackButton, { markFormClean } from "../navigation/BackButton";
 import { apiRequest } from "../../services/api";
 
 async function fetchAdminRoute(routeId) {
@@ -140,7 +141,8 @@ export default function RouteStageManager({ routeId }) {
 
   async function updateRoute(event) {
     event.preventDefault();
-    const values = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const values = new FormData(form);
     const verificationIssue = sourceVerificationIssue(values);
     if (verificationIssue) {
       setError(verificationIssue);
@@ -156,6 +158,7 @@ export default function RouteStageManager({ routeId }) {
         body: JSON.stringify(payload),
       });
       setRoute(response.route);
+      markFormClean(form);
       setMessage("Route details and verification were saved.");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Route details could not be saved.");
@@ -210,12 +213,14 @@ export default function RouteStageManager({ routeId }) {
     form.elements.namedItem("sequence").value = String(
       Math.max(0, ...route.stages.map((item) => item.sequence), addedStage.sequence) + 1,
     );
+    markFormClean(form);
     await refreshAfterStageMutation(previousStatus, "Stage added.");
   }
 
   async function updateStage(event, stage) {
     event.preventDefault();
-    const values = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const values = new FormData(form);
     const latitude = values.get("latitude").trim();
     const longitude = values.get("longitude").trim();
     const verificationIssue = sourceVerificationIssue(values) || coordinateVerificationIssue(values);
@@ -248,6 +253,7 @@ export default function RouteStageManager({ routeId }) {
         method: "PATCH",
         body: JSON.stringify(payload),
       });
+      markFormClean(form);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Stage could not be updated.");
       return;
@@ -270,16 +276,17 @@ export default function RouteStageManager({ routeId }) {
   }
 
   if (loading) {
-    return <main className="section"><div className="container"><p className="card detail-card" role="status">Loading route details…</p></div></main>;
+    return <main className="section"><div className="container"><BackButton fallbackHref="/admin/dashboard" /><p className="card detail-card" role="status">Loading route details…</p></div></main>;
   }
   if (error && !route) {
-    return <main className="section"><div className="container"><p className="form-error" role="alert">{error}</p><Link className="btn btn-secondary" href="/admin/routes">Back to routes</Link></div></main>;
+    return <main className="section"><div className="container"><BackButton fallbackHref="/admin/dashboard" /><p className="form-error" role="alert">{error}</p></div></main>;
   }
 
   return (
     <main className="section">
       <div className="container">
         <div className="breadcrumb">
+          <BackButton fallbackHref="/admin/dashboard" />
           <Link href="/admin/dashboard">Admin dashboard</Link><span>/</span>
           <Link href="/admin/routes">Routes</Link><span>/</span>
           <span>{route.name}</span>
@@ -301,13 +308,22 @@ export default function RouteStageManager({ routeId }) {
               {route.status === "archived" && (
                 <button className="btn btn-secondary" onClick={() => updateRouteStatus("pending")} type="button">Return to review</button>
               )}
-              <button className="btn" disabled={approvalBlockers.length > 0} onClick={() => updateRouteStatus("approved")} type="button">Approve listing</button>
+              <button
+                aria-describedby={approvalBlockers.length > 0 ? "route-approval-requirements" : undefined}
+                className="btn"
+                disabled={approvalBlockers.length > 0}
+                onClick={() => updateRouteStatus("approved")}
+                title={approvalBlockers.length > 0 ? approvalBlockers.join(" ") : undefined}
+                type="button"
+              >
+                Approve listing
+              </button>
             </div>
           </div>
           {approvalBlockers.length > 0 ? (
-            <div className="notice" role="status">
+            <div className="notice" id="route-approval-requirements" role="status">
               <div>
-                <strong>Approval requirements outstanding:</strong>
+                <strong>Approval is disabled until you complete:</strong>
                 <ul>{approvalBlockers.map((blocker, index) => <li key={`${index}-${blocker}`}>{blocker}</li>)}</ul>
               </div>
             </div>

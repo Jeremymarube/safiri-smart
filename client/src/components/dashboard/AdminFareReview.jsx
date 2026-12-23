@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { apiRequest } from "../../services/api";
+import { markFormClean } from "../navigation/BackButton";
 
 export default function AdminFareReview({ rows, onUpdated }) {
   const [busyId, setBusyId] = useState(null);
@@ -36,6 +37,7 @@ export default function AdminFareReview({ rows, onUpdated }) {
         });
       }
       await onUpdated();
+      markFormClean(form);
       setMessage(approve ? "Fare verified and approved." : "Fare and source details saved.");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Fare review could not be saved.");

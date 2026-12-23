@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Icon from "../ui/Icon";
 import ThemeToggle from "./ThemeToggle";
+import BackButton from "../navigation/BackButton";
 
 const links = [
   { href: "/routes", label: "Explore routes" },
@@ -19,12 +20,15 @@ export default function Navbar() {
   return (
     <header className="site-header">
       <div className="container nav-shell">
-        <Link className="brand" href="/" aria-label="SafiriSmart home">
-          <span className="brand-mark">
-            <Icon name="mapPin" size={19} strokeWidth={2} />
-          </span>
-          <span>SafiriSmart</span>
-        </Link>
+        <div className="nav-brand-group">
+          <BackButton fallbackHref="/" />
+          <Link className="brand" href="/" aria-label="SafiriSmart home">
+            <span className="brand-mark">
+              <Icon name="mapPin" size={19} strokeWidth={2} />
+            </span>
+            <span>SafiriSmart</span>
+          </Link>
+        </div>
 
         <nav className="nav-links" aria-label="Main navigation">
           {links.map((link) => (

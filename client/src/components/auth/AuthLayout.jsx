@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Icon from "../ui/Icon";
 import ThemeToggle from "../layout/ThemeToggle";
+import BackButton from "../navigation/BackButton";
 
 export default function AuthLayout({
   children,
@@ -12,10 +13,13 @@ export default function AuthLayout({
     <main className="auth-page">
       <div className="auth-shell">
         <header className="auth-topbar">
-          <Link className="auth-brand" href="/" aria-label="SafiriSmart home">
-            <span className="auth-brand-mark"><Icon name="mapPin" size={20} strokeWidth={2} /></span>
-            <span>Safiri<span>Smart</span></span>
-          </Link>
+          <div className="auth-brand-group">
+            <BackButton fallbackHref="/" />
+            <Link className="auth-brand" href="/" aria-label="SafiriSmart home">
+              <span className="auth-brand-mark"><Icon name="mapPin" size={20} strokeWidth={2} /></span>
+              <span>Safiri<span>Smart</span></span>
+            </Link>
+          </div>
           <div className="auth-topbar-actions">
             {topPrompt && <span className="auth-topbar-prompt">{topPrompt}</span>}
             <Link className="auth-topbar-link" href={topLinkHref}>{topLinkText}</Link>
@@ -43,7 +47,6 @@ export default function AuthLayout({
         </div>
 
         <footer className="auth-footer">
-          <Link href="/">← Back to SafiriSmart</Link>
           <span>Helping you navigate the city, one journey at a time.</span>
         </footer>
       </div>

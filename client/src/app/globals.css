@@ -148,6 +148,13 @@ a {
   gap: 28px;
 }
 
+.nav-brand-group,
+.auth-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -245,6 +252,14 @@ a {
   white-space: nowrap;
   cursor: pointer;
   transition: background 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.app-back-button {
+  min-height: 40px;
+  flex: 0 0 auto;
+  gap: 7px;
+  padding: 0 13px;
+  font-size: 13px;
 }
 
 .btn:hover {
@@ -760,6 +775,7 @@ a {
 
 .breadcrumb {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-bottom: 18px;
@@ -1212,6 +1228,21 @@ a {
 
   .nav-shell {
     min-height: 66px;
+    gap: 8px;
+  }
+
+  .nav-brand-group,
+  .auth-brand-group {
+    gap: 6px;
+  }
+
+  .app-back-button {
+    width: 36px;
+    padding: 0;
+  }
+
+  .back-button-label {
+    display: none;
   }
 
   .nav-links,
@@ -1668,6 +1699,10 @@ a {
   gap: 11px;
   color: var(--subtle-copy);
   font-size: 11px;
+}
+
+.dash-topbar-left .app-back-button {
+  margin-right: 10px;
 }
 
 .dash-breadcrumb strong {
@@ -2844,6 +2879,16 @@ select.dash-filter-button {
     font-size: 10px;
   }
 
+  .dash-breadcrumb > span {
+    display: none;
+  }
+
+  .dash-topbar-left .app-back-button {
+    width: 36px;
+    min-height: 36px;
+    margin-right: 6px;
+  }
+
   .dash-topbar-actions {
     gap: 7px;
   }
@@ -3002,6 +3047,23 @@ select.dash-filter-button {
 }
 
 @media (max-width: 390px) {
+  .dash-topbar {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .dash-menu-toggle {
+    margin-right: 6px;
+  }
+
+  .dash-topbar-left .app-back-button {
+    margin-right: 4px;
+  }
+
+  .dash-topbar-actions {
+    gap: 4px;
+  }
+
   .dash-breadcrumb > span:first-child,
   .dash-breadcrumb > span:nth-child(2) {
     display: none;
@@ -3680,6 +3742,7 @@ select.dash-filter-button {
 
   .auth-topbar {
     min-height: 48px;
+    gap: 8px;
   }
 
   .auth-brand {

@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { apiFileUrl, apiRequest } from "../../services/api";
+import { markFormClean } from "../navigation/BackButton";
 
 const MAX_AVATAR_BYTES = 1024 * 1024;
 const ACCEPTED_AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export default function ProfileSettings({ user, onUpdated }) {
+  const pictureInputRef = useRef(null);
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -60,6 +62,7 @@ export default function ProfileSettings({ user, onUpdated }) {
       onUpdated(response.user);
       setSelectedFile(null);
       setPreviewUrl("");
+      if (pictureInputRef.current) pictureInputRef.current.value = "";
       setMessage("Your profile picture has been updated.");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Your profile picture could not be uploaded.");
@@ -87,6 +90,7 @@ export default function ProfileSettings({ user, onUpdated }) {
 
   async function saveProfile(event) {
     event.preventDefault();
+    const form = event.currentTarget;
     setError("");
     setMessage("");
     const payload = {};
@@ -109,6 +113,7 @@ export default function ProfileSettings({ user, onUpdated }) {
       setName(response.user.name);
       setEmail(response.user.email);
       setCurrentPassword("");
+      markFormClean(form);
       setMessage("Your personal information has been updated.");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Your profile could not be updated.");
@@ -145,7 +150,7 @@ export default function ProfileSettings({ user, onUpdated }) {
           <div className="profile-picture-actions">
             <label className="account-secondary-button profile-file-button">
               {selectedFile ? "Choose another" : user.has_avatar ? "Change picture" : "Choose picture"}
-              <input accept="image/jpeg,image/png,image/webp" onChange={choosePicture} type="file" />
+              <input accept="image/jpeg,image/png,image/webp" onChange={choosePicture} ref={pictureInputRef} type="file" />
             </label>
             {selectedFile && (
               <button className="dash-primary-button" disabled={uploading} onClick={uploadPicture} type="button">
