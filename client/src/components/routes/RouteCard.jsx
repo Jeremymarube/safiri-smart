@@ -13,7 +13,7 @@ export default function RouteCard({ route }) {
       <div className="route-card-bottom">
         <span>
           <strong>{route.fareMin > 0 && route.fareMax > 0 ? `KSh ${route.fareMin}–${route.fareMax}` : "Fare unavailable"}</strong>
-          {route.fareMin > 0 && route.fareMax > 0 ? " reviewed estimate" : ""}
+          {route.fareMin > 0 && route.fareMax > 0 ? " verified range" : ""}
         </span>
         <span className="text-link"><Icon name="arrowRight" size={16} /></span>
       </div>

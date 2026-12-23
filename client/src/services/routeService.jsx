@@ -7,7 +7,7 @@ export function normalizeRoute(route) {
     number: route.number ?? route.route_number,
     from: route.from ?? route.origin,
     to: route.to ?? route.destination,
-    via: stages.length ? stages : [route.origin, route.destination],
+    via: stages,
     fareMin: route.fareMin ?? route.fare?.min_fare ?? 0,
     fareMax: route.fareMax ?? route.fare?.max_fare ?? 0,
     operatingHours: route.operatingHours ?? route.operating_hours,
@@ -36,9 +36,16 @@ export function getRouteLocations(routes) {
 }
 
 export async function fetchRoutes(search = "") {
-  const query = search ? `?q=${encodeURIComponent(search)}` : "";
-  const response = await apiRequest(`/api/v1/routes${query}`);
-  return response.items.map(normalizeRoute);
+  const params = new URLSearchParams({ per_page: "100" });
+  if (search) params.set("q", search);
+  const firstPage = await apiRequest(`/api/v1/routes?${params}`);
+  const items = [...firstPage.items];
+  for (let page = 2; page <= firstPage.pages; page += 1) {
+    params.set("page", String(page));
+    const response = await apiRequest(`/api/v1/routes?${params}`);
+    items.push(...response.items);
+  }
+  return items.map(normalizeRoute);
 }
 
 export async function fetchRouteBySlug(slug) {

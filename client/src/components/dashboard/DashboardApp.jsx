@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ThemeToggle from "../layout/ThemeToggle";
 import AccountSettings from "./AccountSettings";
+import AdminFareReview from "./AdminFareReview";
+import ProfileSettings from "./ProfileSettings";
 import { apiRequest, isApiConfigured } from "../../services/api";
 
 const WORKSPACES = {
@@ -21,6 +23,7 @@ const WORKSPACES = {
       ["alerts", "Travel alerts", "bell"],
       ["searches", "Recent searches", "search"],
       ["reports", "My reports", "flag"],
+      ["profile", "Profile settings", "users"],
       ["settings", "Account settings", "settings"],
     ],
   },
@@ -34,6 +37,7 @@ const WORKSPACES = {
       ["overview", "Overview", "grid"],
       ["users", "Users", "users"],
       ["routes", "Routes & stages", "map"],
+      ["submissions", "Route submissions", "send"],
       ["fares", "Fare verification", "wallet"],
       ["operators", "Operators", "bus"],
       ["reports", "Report moderation", "flag"],
@@ -65,54 +69,35 @@ const INITIAL_TABLES = {
       description: "A record of the trips you have planned with SafiriSmart.",
       columns: [["journey", "Journey"], ["date", "Travel date"], ["fare", "Fare"], ["status", "Status"]],
       action: "View trip",
-      rows: [
-        { journey: "Westlands → CBD", date: "Today, 8:12 AM", fare: "KSh 80", status: "Completed" },
-        { journey: "CBD → Ngong Road", date: "Yesterday, 5:48 PM", fare: "KSh 70", status: "Completed" },
-        { journey: "Kilimani → CBD", date: "Mon, 15 Dec", fare: "KSh 60", status: "Completed" },
-      ],
+      rows: [],
     },
     saved: {
       title: "Saved routes",
       description: "Your regular journeys, ready to plan again.",
       columns: [["route", "Route"], ["stages", "Key stages"], ["fare", "Typical fare"], ["updated", "Last checked"]],
       action: "Plan trip",
-      rows: [
-        { route: "Westlands ↔ CBD", stages: "Sarit Centre · Museum Hill", fare: "KSh 60–100", updated: "12 min ago" },
-        { route: "Kilimani ↔ CBD", stages: "Yaya Centre · Kenyatta Ave", fare: "KSh 50–80", updated: "Today" },
-        { route: "South B ↔ CBD", stages: "Bellevue · Railways", fare: "KSh 50–70", updated: "Yesterday" },
-      ],
+      rows: [],
     },
     alerts: {
       title: "Travel alerts",
       description: "Community updates that may affect your regular routes.",
       columns: [["alert", "Update"], ["route", "Area"], ["time", "Reported"], ["status", "Priority"]],
       action: "View alert",
-      rows: [
-        { alert: "Slow traffic near Museum Hill", route: "Westlands ↔ CBD", time: "8 min ago", status: "Heads up" },
-        { alert: "Normal service on Ngong Road", route: "Kilimani ↔ CBD", time: "32 min ago", status: "Clear" },
-        { alert: "Roadworks by Bellevue", route: "South B ↔ CBD", time: "1 hr ago", status: "Heads up" },
-      ],
+      rows: [],
     },
     searches: {
       title: "Recent searches",
       description: "Pick up where you left off with your recent journey plans.",
       columns: [["journey", "Search"], ["searched", "Searched"], ["options", "Options"], ["fare", "From"]],
       action: "Search again",
-      rows: [
-        { journey: "CBD → Westlands", searched: "Today, 8:05 AM", options: "4 routes", fare: "KSh 60" },
-        { journey: "Kilimani → Thika Road", searched: "Yesterday, 7:20 PM", options: "3 routes", fare: "KSh 100" },
-        { journey: "South B → CBD", searched: "15 Dec, 6:40 AM", options: "2 routes", fare: "KSh 50" },
-      ],
+      rows: [],
     },
     reports: {
       title: "My reports",
       description: "Follow the community reports you have shared.",
       columns: [["issue", "Report"], ["location", "Location"], ["details", "Details"], ["submitted", "Submitted"], ["status", "Status"]],
       action: "View report",
-      rows: [
-        { issue: "Fare above displayed range", location: "Westlands stage", submitted: "Today, 9:02 AM", status: "Under review" },
-        { issue: "Overcrowding", location: "Railways stage", submitted: "12 Dec", status: "Resolved" },
-      ],
+      rows: [],
     },
   },
   admin: {
@@ -121,76 +106,56 @@ const INITIAL_TABLES = {
       description: "Review passenger accounts and workspace access.",
       columns: [["name", "User"], ["email", "Email"], ["joined", "Joined"], ["status", "Status"]],
       action: "Manage",
-      rows: [
-        { name: "Wanjiku Kamau", email: "wanjiku.k@example.com", joined: "12 Dec 2026", status: "Active" },
-        { name: "Brian Otieno", email: "brian.o@example.com", joined: "11 Dec 2026", status: "Active" },
-        { name: "Njeri Mwangi", email: "njeri.m@example.com", joined: "10 Dec 2026", status: "Pending" },
-      ],
+      rows: [],
     },
     routes: {
       title: "Routes & stages",
       description: "Keep route coverage and public stage information up to date.",
-      columns: [["route", "Route"], ["stages", "Stages"], ["operator", "Primary operator"], ["status", "Status"]],
+      columns: [["route", "Route"], ["stages", "Stages"], ["operator", "Primary operator"], ["verification_status", "Data verification"], ["status", "Status"]],
       action: "Edit route",
-      rows: [
-        { route: "2 · CBD — Westlands", stages: "8 stages", operator: "Metro Trans", status: "Published" },
-        { route: "46 · CBD — Ngong Road", stages: "11 stages", operator: "City Hoppa", status: "Published" },
-        { route: "14 · CBD — South B", stages: "7 stages", operator: "Metro Trans", status: "Needs review" },
-      ],
+      rows: [],
+    },
+    submissions: {
+      title: "Route submissions",
+      description: "Review operator-submitted route additions and changes.",
+      columns: [["submission", "Route"], ["type", "Submission type"], ["operator", "Operator"], ["submitted", "Submitted"], ["status", "Status"]],
+      action: "Approve",
+      rows: [],
     },
     fares: {
       title: "Fare verification",
       description: "Compare operator-submitted fares with community reports.",
       columns: [["route", "Route"], ["operator", "Operator"], ["fare", "Proposed fare"], ["submitted", "Submitted"], ["status", "Status"]],
       action: "Verify",
-      rows: [
-        { route: "CBD — Westlands", operator: "Metro Trans", fare: "KSh 80", submitted: "Today, 8:42 AM", status: "Pending" },
-        { route: "CBD — Ngong Road", operator: "City Hoppa", fare: "KSh 70", submitted: "Today, 7:15 AM", status: "Pending" },
-        { route: "CBD — South B", operator: "Metro Trans", fare: "KSh 60", submitted: "Yesterday", status: "Pending" },
-      ],
+      rows: [],
     },
     operators: {
       title: "Operator management",
       description: "Manage Sacco profiles, verification and route coverage.",
       columns: [["operator", "Operator"], ["routes", "Routes"], ["contact", "Contact"], ["status", "Verification"]],
       action: "Review",
-      rows: [
-        { operator: "Metro Trans Sacco", routes: "6 routes", contact: "operations@metrotrans.co.ke", status: "Verified" },
-        { operator: "City Hoppa", routes: "4 routes", contact: "support@cityhoppa.co.ke", status: "Verified" },
-        { operator: "Kilimani Shuttle", routes: "2 routes", contact: "info@kilimanishuttle.co.ke", status: "Pending" },
-      ],
+      rows: [],
     },
     reports: {
       title: "Report moderation",
       description: "Review community reports before they are shared with travellers.",
       columns: [["issue", "Report"], ["location", "Location"], ["reporter", "Submitted by"], ["submitted", "Received"], ["status", "Status"]],
       action: "Review",
-      rows: [
-        { issue: "Fare above displayed range", location: "Westlands stage", reporter: "Wanjiku K.", submitted: "9:02 AM", status: "Needs review" },
-        { issue: "Vehicle not stopping at stage", location: "Yaya Centre", reporter: "Anonymous", submitted: "8:46 AM", status: "Needs review" },
-        { issue: "Road obstruction", location: "Museum Hill", reporter: "Brian O.", submitted: "8:31 AM", status: "In progress" },
-      ],
+      rows: [],
     },
     alerts: {
       title: "Travel alerts",
       description: "Publish or update verified service information for passengers.",
       columns: [["alert", "Alert"], ["area", "Affected area"], ["published", "Published"], ["status", "Status"]],
       action: "Edit alert",
-      rows: [
-        { alert: "Heavy traffic near Museum Hill", area: "Westlands ↔ CBD", published: "Today, 8:16 AM", status: "Live" },
-        { alert: "Roadworks near Bellevue", area: "South B", published: "Today, 7:30 AM", status: "Live" },
-      ],
+      rows: [],
     },
     analytics: {
       title: "Platform analytics",
       description: "A snapshot of searches, route coverage and community activity.",
       columns: [["metric", "Metric"], ["thisWeek", "This week"], ["lastWeek", "Last week"], ["change", "Change"]],
       action: "View details",
-      rows: [
-        { metric: "Journey searches", thisWeek: "18,420", lastWeek: "16,890", change: "+9.1%" },
-        { metric: "Active routes", thisWeek: "42", lastWeek: "40", change: "+5.0%" },
-        { metric: "Reports resolved", thisWeek: "286", lastWeek: "251", change: "+13.9%" },
-      ],
+      rows: [],
     },
   },
   operator: {
@@ -199,51 +164,35 @@ const INITIAL_TABLES = {
       description: "Manage the routes and stages served by your Sacco.",
       columns: [["route", "Route"], ["stages", "Stages"], ["service", "Service hours"], ["status", "Status"]],
       action: "Manage stages",
-      rows: [
-        { route: "2 · CBD — Westlands", stages: "8 stages", service: "5:30 AM – 10 PM", status: "Active" },
-        { route: "14 · CBD — South B", stages: "7 stages", service: "6 AM – 9 PM", status: "Active" },
-        { route: "23 · CBD — Kangemi", stages: "10 stages", service: "5 AM – 10 PM", status: "Active" },
-      ],
+      rows: [],
     },
     fares: {
       title: "Fare updates",
       description: "Submit fare changes for review before they appear to passengers.",
       columns: [["route", "Route"], ["currentFare", "Current fare"], ["proposedFare", "Proposed fare"], ["submitted", "Submitted"], ["status", "Status"]],
       action: "Edit submission",
-      rows: [
-        { route: "CBD — Westlands", currentFare: "KSh 60–100", proposedFare: "KSh 80", submitted: "Today, 8:42 AM", status: "Under review" },
-        { route: "CBD — South B", currentFare: "KSh 50–70", proposedFare: "KSh 60", submitted: "12 Dec", status: "Approved" },
-      ],
+      rows: [],
     },
     operations: {
       title: "Operating information",
       description: "Share service hours, disruptions and passenger guidance.",
       columns: [["item", "Information"], ["route", "Route"], ["updated", "Last updated"], ["status", "Status"]],
       action: "Update info",
-      rows: [
-        { item: "Normal weekday service", route: "CBD — Westlands", updated: "Today, 6:15 AM", status: "Published" },
-        { item: "Extended evening service", route: "CBD — South B", updated: "Yesterday", status: "Published" },
-      ],
+      rows: [],
     },
     reports: {
       title: "Passenger reports",
       description: "Respond to passenger feedback about services on your routes.",
       columns: [["issue", "Report"], ["route", "Route"], ["received", "Received"], ["status", "Status"]],
       action: "Respond",
-      rows: [
-        { issue: "Fare above displayed range", route: "CBD — Westlands", received: "Today, 9:02 AM", status: "Needs response" },
-        { issue: "Vehicle skipped stage", route: "CBD — South B", received: "Yesterday", status: "In progress" },
-      ],
+      rows: [],
     },
     submissions: {
       title: "My submissions",
       description: "Track the updates you have sent to the SafiriSmart team.",
       columns: [["submission", "Submission"], ["type", "Type"], ["sent", "Submitted"], ["status", "Review status"]],
       action: "View submission",
-      rows: [
-        { submission: "Westlands fare update", type: "Fare change", sent: "Today, 8:42 AM", status: "Under review" },
-        { submission: "South B stage addition", type: "Route update", sent: "10 Dec", status: "Approved" },
-      ],
+      rows: [],
     },
   },
 };
@@ -302,6 +251,7 @@ const PAGE_META = {
   searches: ["Recent searches", "Your recently planned journeys."],
   reports: ["Submitted reports", "Track and manage the updates you've shared."],
   settings: ["Account settings", "Update your personal account details."],
+  profile: ["Profile settings", "Manage your profile picture and personal information."],
   users: ["User management", "Review accounts and manage access across the platform."],
   routes: ["Routes & stages", "Keep route and stage information accurate and useful."],
   fares: ["Fare verification", "Review fare updates and help passengers travel with confidence."],
@@ -381,6 +331,39 @@ function DashboardOverview({ role, onNavigate, overview }) {
           </article>
         ))}
       </section>
+      {role === "admin" && (
+        <section className="dash-card dash-approval-queue" aria-labelledby="approval-queue-title">
+          <div className="dash-section-heading">
+            <div>
+              <h2 id="approval-queue-title">Pending approvals</h2>
+              <p>New operator sign-ups, routes, and fares appear here. Counts refresh automatically.</p>
+            </div>
+          </div>
+          <div className="dash-approval-grid">
+            {[
+              ["operators", "New operator sign-ups"],
+              ["routes", "Routes awaiting review"],
+              ["submissions", "Route updates to review"],
+              ["fares", "Fare submissions"],
+            ].map(([section, label]) => {
+              const count = Number(data.stats.find(([statLabel]) => statLabel === label)?.[1] || 0);
+              return (
+                <button
+                  aria-label={`${label}: ${count} pending`}
+                  className="dash-approval-link"
+                  key={section}
+                  onClick={() => onNavigate(section)}
+                  type="button"
+                >
+                  <span>{label}</span>
+                  <strong>{count}</strong>
+                  <small>{count === 1 ? "item awaiting review" : "items awaiting review"}</small>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <div className="dash-overview-grid">
         <section className="dash-card dash-activity-card">
           <div className="dash-section-heading">
@@ -420,7 +403,7 @@ function DashboardOverview({ role, onNavigate, overview }) {
   );
 }
 
-function DataTable({ table, rows, onAction, onRemove, getActionLabel }) {
+function DataTable({ table, rows, onAction, onRemove, onReject, getActionLabel }) {
   return (
     <div className="dash-table-wrap">
       <table className="dash-table">
@@ -435,6 +418,7 @@ function DataTable({ table, rows, onAction, onRemove, getActionLabel }) {
                 ))}
                 <td>
                   {actionLabel && <button className="dash-row-action" type="button" onClick={() => onAction(index)}>{actionLabel}<Glyph name="arrow" size={14} /></button>}
+                  {onReject && <button className="dash-row-action" type="button" onClick={() => onReject(index)}>Reject</button>}
                   {onRemove && <button className="dash-row-action" type="button" onClick={() => onRemove(index)}>Remove</button>}
                 </td>
               </tr>
@@ -460,6 +444,7 @@ export default function DashboardApp({ role, initialSection = "overview" }) {
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(isApiConfigured);
   const [loadError, setLoadError] = useState("");
+  const [refreshError, setRefreshError] = useState("");
   const workspace = WORKSPACES[role];
   const table = tables[active] || EMPTY_TABLE;
   const formFields = FORMS[role][active];
@@ -511,6 +496,25 @@ export default function DashboardApp({ role, initialSection = "overview" }) {
     };
   }, [applyDashboard, role]);
 
+  useEffect(() => {
+    if (role !== "admin" || !isApiConfigured) return undefined;
+    let active = true;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      refreshDashboard()
+        .then(() => {
+          if (active) setRefreshError("");
+        })
+        .catch(() => {
+          if (active) setRefreshError("Live approvals could not be refreshed. The displayed queue may be stale.");
+        });
+    }, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [refreshDashboard, role]);
+
   const accountName = dashboard?.user?.name || workspace.person;
   const accountInitials = accountName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   const accountRoleLabel = isApiConfigured && dashboard && role === "operator" && dashboard.operator_status !== "approved"
@@ -518,6 +522,16 @@ export default function DashboardApp({ role, initialSection = "overview" }) {
     : workspace.roleLabel;
   const statistic = (label, fallback) =>
     dashboard?.overview?.stats?.find((item) => item.label === label)?.value ?? fallback;
+  const pendingNavCount = (section) => {
+    const labels = {
+      operators: "New operator sign-ups",
+      routes: "Routes awaiting review",
+      submissions: "Route updates to review",
+      fares: "Fare submissions",
+      reports: "Reports to review",
+    };
+    return Number(statistic(labels[section], 0)) || 0;
+  };
 
   function navigate(id) {
     setActive(id);
@@ -565,6 +579,12 @@ export default function DashboardApp({ role, initialSection = "overview" }) {
       let action;
       if (role === "passenger" && active === "reports" && row.status === "Needs review") {
         action = [`/api/v1/reports/${row.report_id}`, "DELETE"];
+      } else if (role === "admin" && active === "submissions") {
+        action = [
+          `/api/v1/admin/route-submissions/${row.submission_id}/review`,
+          "PATCH",
+          { status: "approved" },
+        ];
       } else if (role === "admin" && active === "users") {
         action = [`/api/v1/admin/users/${row.user_id}`, "PATCH", { is_active: row.status !== "Active" }];
       } else if (role === "admin" && active === "fares") {
@@ -623,6 +643,21 @@ export default function DashboardApp({ role, initialSection = "overview" }) {
     }
   }
 
+  async function handleRouteSubmissionReject(index) {
+    const row = visibleRows[index];
+    if (!row || !isApiConfigured) return;
+    try {
+      await apiRequest(`/api/v1/admin/route-submissions/${row.submission_id}/review`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "rejected" }),
+      });
+      await refreshDashboard();
+      notify("Route submission rejected.");
+    } catch (requestError) {
+      notify(requestError instanceof Error ? requestError.message : "Route submission could not be rejected.");
+    }
+  }
+
   function rowActionLabel(row) {
     if (role === "passenger") {
       if (active === "journeys") return "Plan again";
@@ -634,6 +669,7 @@ export default function DashboardApp({ role, initialSection = "overview" }) {
     if (role === "admin") {
       if (active === "users") return row.status === "Active" ? "Suspend" : "Activate";
       if (active === "routes") return "Manage";
+      if (active === "submissions") return "Approve";
       if (active === "fares") return row.status === "Pending" ? "Approve" : "Review";
       if (active === "operators") return row.status === "Pending" ? "Review" : "Change status";
       if (active === "reports") return row.status === "Resolved" ? "Reopen" : "Resolve";
@@ -759,8 +795,8 @@ export default function DashboardApp({ role, initialSection = "overview" }) {
           {workspace.nav.map(([id, label, icon]) => (
             <button className={`dash-nav-link${active === id ? " is-active" : ""}`} type="button" key={id} aria-current={active === id ? "page" : undefined} onClick={() => navigate(id)}>
               <Glyph name={icon} size={18} /><span>{label}</span>
-              {role === "admin" && id === "reports" && <span className="dash-nav-count">{statistic("Reports to review", 18)}</span>}
-              {role === "operator" && id === "reports" && <span className="dash-nav-count">{statistic("Passenger reports", 4)}</span>}
+              {role === "admin" && pendingNavCount(id) > 0 && <span className="dash-nav-count">{pendingNavCount(id)}</span>}
+              {role === "operator" && id === "reports" && statistic("Passenger reports", 0) > 0 && <span className="dash-nav-count">{statistic("Passenger reports", 0)}</span>}
             </button>
           ))}
         </nav>
@@ -799,6 +835,7 @@ export default function DashboardApp({ role, initialSection = "overview" }) {
           </div>
         </header>
         <div className="dash-content">
+          {refreshError && <p className="form-error" role="alert">{refreshError}</p>}
           {!isApiConfigured ? (
             <div className="card detail-card" role="alert">
               <h1>SafiriSmart API is not configured</h1>
@@ -830,10 +867,27 @@ export default function DashboardApp({ role, initialSection = "overview" }) {
               )}
             </>
           ) : role === "passenger" && active === "settings" ? (
-            <AccountSettings
-              user={dashboard.user}
-              onUpdated={(user) => setDashboard((current) => ({ ...current, user }))}
-            />
+            <>
+              <div className="dash-page-heading">
+                <div><div className="dash-eyebrow"><span className="dash-eyebrow-dot" /> PASSENGER WORKSPACE</div><h1>Account settings</h1><p>Manage your notification preferences, security, and account access.</p></div>
+                <Link className="account-secondary-button" href="/passenger/profile">Profile settings</Link>
+              </div>
+              <AccountSettings
+                user={dashboard.user}
+                onUpdated={(user) => setDashboard((current) => ({ ...current, user }))}
+              />
+            </>
+          ) : role === "passenger" && active === "profile" ? (
+            <>
+              <div className="dash-page-heading">
+                <div><div className="dash-eyebrow"><span className="dash-eyebrow-dot" /> PASSENGER WORKSPACE</div><h1>Profile settings</h1><p>Manage your profile picture and personal information.</p></div>
+                <Link className="account-secondary-button" href="/passenger/settings">Account settings</Link>
+              </div>
+              <ProfileSettings
+                user={dashboard.user}
+                onUpdated={(user) => setDashboard((current) => ({ ...current, user }))}
+              />
+            </>
           ) : (
             <>
               <div className="dash-page-heading">
@@ -857,13 +911,18 @@ export default function DashboardApp({ role, initialSection = "overview" }) {
                       )}
                     </div>
                   </div>
-                  <DataTable
-                    table={table}
-                    rows={visibleRows}
-                    onAction={handleRowAction}
-                    onRemove={role === "passenger" && ["journeys", "saved"].includes(active) ? handleRowRemove : undefined}
-                    getActionLabel={rowActionLabel}
-                  />
+                  {role === "admin" && active === "fares" ? (
+                    <AdminFareReview rows={visibleRows} onUpdated={refreshDashboard} />
+                  ) : (
+                    <DataTable
+                      table={table}
+                      rows={visibleRows}
+                      onAction={handleRowAction}
+                      onRemove={role === "passenger" && ["journeys", "saved"].includes(active) ? handleRowRemove : undefined}
+                      onReject={role === "admin" && active === "submissions" ? handleRouteSubmissionReject : undefined}
+                      getActionLabel={rowActionLabel}
+                    />
+                  )}
                   <div className="dash-table-footer"><span>Showing {visibleRows.length} of {table.rows.length} records</span><button type="button" onClick={() => setQuery("")}>Clear filters <Glyph name="close" size={14} /></button></div>
                 </section>
               )}
@@ -871,7 +930,7 @@ export default function DashboardApp({ role, initialSection = "overview" }) {
                       {role === "operator" && active === "fares" && <div className="dash-info-banner"><Glyph name="wallet" size={18} /><span><strong>Fare changes are reviewed before publishing.</strong> Published submissions have administrator review; confirm current prices locally.</span></div>}
             </>
           )}
-          <footer className="dash-footer"><span>© 2026 SafiriSmart</span><span>{isApiConfigured ? "Platform information can change · Verify travel details locally." : "Illustrative data for demonstration · Verify travel details locally."}</span></footer>
+          <footer className="dash-footer"><span>© 2026 SafiriSmart</span><span>Platform information can change · Verify travel details locally.</span></footer>
         </div>
       </section>
       {toast && <div className="dash-toast" role="status"><span className="dash-toast-check"><Glyph name="check" size={15} /></span>{toast}</div>}
@@ -888,7 +947,7 @@ export default function DashboardApp({ role, initialSection = "overview" }) {
                         : <input name={name} type={type} required={role === "operator" && active === "submissions" ? name === "route_id" : !(name === "route_id" && role === "operator" && active === "operations")} defaultValue={name === "route_id" && role === "operator" && active === "submissions" ? submissionRouteId : undefined} placeholder={label} min={type === "number" ? "1" : undefined} />}
                 </label>
               ))}
-              <p className="dash-form-note"><Glyph name="info" size={15} /> {isApiConfigured ? "Your request is checked against your account permissions." : "This demo saves changes in the current page only."}</p>
+              <p className="dash-form-note"><Glyph name="info" size={15} /> Your request is checked against your account permissions. Configure the API to save changes.</p>
               <div className="dash-modal-actions"><button className="dash-secondary-button" type="button" onClick={() => setModalOpen(false)}>Cancel</button><button className="dash-primary-button" type="submit">{role === "passenger" ? "Submit report" : "Save update"} <Glyph name="arrow" size={15} /></button></div>
             </form>
           </section>

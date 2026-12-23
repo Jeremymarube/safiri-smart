@@ -3,7 +3,7 @@ import JourneyForm from "../../../components/journey/JourneyForm";
 
 export const metadata = {
   title: "Journey planner",
-  description: "Find illustrative Nairobi matatu journey options and fare ranges.",
+  description: "Find reviewed Nairobi public transport routes and source-verified fare information.",
 };
 
 export default function JourneyPlannerPage({ searchParams }) {
@@ -13,7 +13,7 @@ export default function JourneyPlannerPage({ searchParams }) {
         <div className="container">
           <span className="eyebrow"><span className="eyebrow-dot" />Get there with confidence</span>
           <h1>Plan a journey</h1>
-          <p>Choose your starting point and destination to see sample route options and an estimated fare range.</p>
+          <p>Choose your starting point and destination to see approved route options. Fare details appear only when a source has been verified.</p>
         </div>
       </section>
       <section className="section">

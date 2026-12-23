@@ -68,7 +68,7 @@ export default function RouteDetails({ slug }) {
                   <p>{route.duration} · {route.frequency}</p>
                 </div>
                 <div className="fare-highlight">
-                  <span>{hasFare ? "Admin-reviewed fare estimate" : "Fare information"}</span>
+                  <span>{hasFare ? "Source-verified fare range" : "Fare information"}</span>
                   <strong>{hasFare ? `KSh ${route.fareMin}–${route.fareMax}` : "Not available"}</strong>
                 </div>
               </section>
@@ -76,13 +76,13 @@ export default function RouteDetails({ slug }) {
               <section className="card detail-card">
                 <h2>Common route stages</h2>
                 <div className="stage-list">
-                  {route.via.map((stage, index) => (
+                  {route.via.length ? route.via.map((stage, index) => (
                     <div className="stage" key={`${stage}-${index}`}>
                       <span className="stage-marker" />
                       <span>{stage}</span>
                       <small>{index === 0 ? "Start" : index === route.via.length - 1 ? "Destination" : "Along the way"}</small>
                     </div>
-                  ))}
+                  )) : <p className="form-hint">Stage details are unavailable.</p>}
                 </div>
               </section>
 

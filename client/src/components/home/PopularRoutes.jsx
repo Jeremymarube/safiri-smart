@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Icon from "../ui/Icon";
 import RouteCard from "../routes/RouteCard";
+import RouteMap from "../routes/RouteMap";
 import { fetchRoutes } from "../../services/routeService";
 
 export default function PopularRoutes() {
@@ -52,6 +53,13 @@ export default function PopularRoutes() {
         ) : (
           <div className="empty-state"><strong>No reviewed routes are published yet.</strong>Check again after an administrator reviews route submissions.</div>
         )}
+        <section className="card detail-card home-route-map" aria-labelledby="home-route-map-title">
+          <div>
+            <h3 id="home-route-map-title">See reviewed stops nearby</h3>
+            <p>Map locations appear only when their coordinates have been verified.</p>
+          </div>
+          <RouteMap error={error} height={360} loading={loading} routes={routes} />
+        </section>
       </div>
     </section>
   );

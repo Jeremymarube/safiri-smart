@@ -4,7 +4,7 @@ Flask REST API for SafiriSmart. PostgreSQL is the production database; SQLAlchem
 
 ## Local setup
 
-Requires Python 3.11+ and Docker Compose (or a reachable PostgreSQL 16 database).
+Requires Python 3.11+ and a reachable PostgreSQL 16 database.
 
 ```bash
 cd server
@@ -13,22 +13,23 @@ python3 -m venv .venv
 cp .env.example .env
 ```
 
-Set a unique `POSTGRES_PASSWORD`, `SECRET_KEY`, `JWT_SECRET_KEY`, and bootstrap admin credentials in `.env`. Use separate random secrets of at least 32 characters. Do not commit `.env` or expose these values to the browser.
+Set a unique `POSTGRES_PASSWORD`, `SECRET_KEY`, and `JWT_SECRET_KEY` in `.env`. Use separate random secrets of at least 32 characters. Do not commit `.env` or expose these values to the browser.
 
-Start PostgreSQL and initialize the schema:
+Start PostgreSQL using your preferred local installation, initialize the schema, and create the first administrator:
 
 ```bash
-docker compose --env-file .env up -d db
-. .venv/bin/activate
-flask --app wsgi:app db upgrade
-flask --app wsgi:app seed-demo
-flask --app wsgi:app create-admin
-flask --app wsgi:app run --debug
+.venv/bin/flask --app wsgi:app db upgrade
+.venv/bin/flask --app wsgi:app create-admin
+.venv/bin/flask --app wsgi:app run --debug
 # Alternatively, run the development server directly:
-python app.py
+.venv/bin/python app.py
 ```
 
-The API listens on `http://127.0.0.1:5000`; `GET /` returns service information and `GET /health` checks the API. The `seed-demo` command adds explicitly illustrative, unverified route/fare entries as pending and a disabled sample operator; these records are not published to passengers. It creates a bootstrap administrator only when the corresponding environment variables are configured. Otherwise, `create-admin` prompts for administrator details and a password without storing credentials in source.
+`create-admin` checks that PostgreSQL is reachable and migrations have been applied before prompting. It interactively requests the administrator's full name and email, then requests and confirms a hidden password (12–128 characters). It creates an active account with the existing `admin` role, the highest administrative role; public registration cannot assign that role. The email is normalized and duplicate accounts are rejected. Passwords are hashed before storage and are never printed. Do not pass a password on the command line or put it in `.env`.
+
+The API listens on `http://127.0.0.1:5000`; `GET /` returns service information and `GET /health` checks the API. Remove exact known legacy sample data with `.venv/bin/flask --app wsgi:app remove-sample-data`. This command preserves route records that have user history by archiving and sanitizing them. Add the historical Digital Matatus candidates with `.venv/bin/flask --app wsgi:app import-historical-route-candidates`; these are 2019 records only, are not current-service claims, and remain pending verification. The importer adds no fares, operators, or coordinates.
+
+If sign-in reports that the database is unavailable, check the backend terminal for the database error. A PostgreSQL `password authentication failed` error means the role/password in `DATABASE_URL` do not match PostgreSQL; `pg_isready` only proves that PostgreSQL is listening. Migration errors such as `permission denied for table alembic_version` or `must be owner of table routes` are role/ownership problems, not password failures. PostgreSQL requires the owner of each affected table (or a superuser) to run `ALTER TABLE`; ordinary `GRANT` privileges do not replace table ownership. Run migrations with a migration-capable owner connection, then restore the restricted application `DATABASE_URL`. Keep credentials in the ignored server `.env`; do not put them in shell commands or share them.
 
 In the Next.js project, set `NEXT_PUBLIC_API_URL=http://127.0.0.1:5000`, then restart the dev server. The API URL is public configuration, not a credential. If it is unset, dashboard pages show an API configuration message instead of presenting local sample records as live data.
 
@@ -42,7 +43,6 @@ In the Next.js project, set `NEXT_PUBLIC_API_URL=http://127.0.0.1:5000`, then re
 | `COOKIE_SECURE` | Set to `1` behind HTTPS; `.env.example` uses `0` for local HTTP |
 | `COOKIE_SAMESITE` | `Lax` by default; cross-site deployments need `None` and secure HTTPS cookies |
 | `RATELIMIT_STORAGE_URI` | Defaults to process-local memory; configure shared Redis for multi-worker deployment |
-| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | Optional first-admin credentials used only by `seed-demo` |
 
 Use HTTPS, a shared rate-limit backend, managed PostgreSQL backups, and a production WSGI server (for example Gunicorn) when deploying. Keep database and secret values server-side. Do not enable Flask debug mode in production.
 
@@ -54,7 +54,9 @@ Apply committed migrations with `flask --app wsgi:app db upgrade`. For a model c
 
 Authentication uses short-lived access and longer-lived refresh JWTs in `HttpOnly` cookies. The frontend must send `credentials: "include"`. Flask-JWT-Extended also issues readable CSRF cookies; every authenticated state-changing request must copy `csrf_access_token` to `X-CSRF-TOKEN`. `POST /api/v1/auth/refresh` uses `csrf_refresh_token`. The client helper in `client/src/services/api.js` handles these headers.
 
-Public registration accepts only `passenger` and `operator`; operator profiles remain pending until an administrator approves them. Admin accounts must be created with the configured seed bootstrap or by an existing administrator. Roles and account status are re-read from the database for protected requests. Logout revokes the current session server-side.
+Public registration accepts only `passenger` and `operator`; operator profiles remain pending until an administrator approves them. Admin accounts must be created with the interactive `create-admin` command or by an existing administrator. Roles and account status are re-read from the database for protected requests. Logout revokes the current session server-side.
+
+New and changed route listings require administrator review. Route approval requires a cited source and verification date for the route and every listed stage; fare approval likewise requires a source and date. Changing approved route, stage, or fare details returns that record to pending review. Historical records without verification are not publicly served.
 
 ### Google sign-in and password recovery
 
@@ -95,6 +97,10 @@ All application endpoints are prefixed with `/api/v1`.
 | `POST /auth/refresh` | Refresh cookie + refresh CSRF | Rotates the access cookie and returns the user. |
 | `GET /auth/me` | Any active role | Returns `{"user":{…}}`. |
 | `PATCH /auth/me` | Any active role + CSRF | Updates the user's name; email or password changes require the current password. |
+| `POST /auth/me/avatar`, `GET /auth/me/avatar`, `DELETE /auth/me/avatar` | Any active role; CSRF required for writes | Uploads or removes a JPEG, PNG, or WebP profile picture (maximum 1 MB), or returns the signed-in user's image. |
+| `PATCH /auth/me/preferences` | Any active role + CSRF | Updates boolean `travel_alerts`, `service_updates`, and `product_updates` choices, stored in the user's account preferences. |
+| `POST /auth/me/deactivate` | Any active role + CSRF | Requires `{ "current_password":"…", "confirmation":"DEACTIVATE" }`; disables the account and invalidates its sessions. |
+| `POST /auth/me/delete` | Any active role + CSRF | Requires `{ "current_password":"…", "confirmation":"DELETE" }`; permanently deletes the account. |
 
 ### Public routes, fares, alerts and reports
 
@@ -105,7 +111,7 @@ All application endpoints are prefixed with `/api/v1`.
 | `GET /routes/{route_id}/stages` | Public | Returns ordered stages for an approved route. |
 | `GET /fares?route_id=` | Public | Approved fares for approved routes. |
 | `POST /routes/{route_id}/fares` | Admin or approved operator + CSRF | `{ "min_fare":50, "max_fare":80, "note":"…" }`; operator submissions require ownership and await admin review. |
-| `POST /routes` | Admin or approved operator + CSRF | `{ "route_number":"46", "name":"CBD — Westlands", "origin":"Kencom", "destination":"Westlands", "stages":[{"name":"Museum Hill"}] }`; operator-created routes await review. |
+| `POST /routes` | Admin or approved operator + CSRF | `{ "route_number":"<source-backed number>", "name":"<source-backed name>", "origin":"<verified origin>", "destination":"<verified destination>", "stages":[{"name":"<verified stage>"}] }`; new routes await review. |
 | `PATCH /routes/{route_id}`, `DELETE /routes/{route_id}` | Admin + CSRF | Update route fields or remove the route. |
 | `POST /routes/{route_id}/stages` | Admin + CSRF | `{ "name":"Museum Hill", "sequence":2, "latitude":-1.27, "longitude":36.81 }`; coordinates are optional. |
 | `PATCH /stages/{stage_id}`, `DELETE /stages/{stage_id}` | Admin + CSRF | Update or remove a stage. |
@@ -129,6 +135,12 @@ All application endpoints are prefixed with `/api/v1`.
 | `GET /saved-routes` | Passenger | The passenger's saved routes. |
 | `POST /saved-routes` | Passenger + CSRF | `{ "route_id":1 }`; duplicate saves return `409`. |
 | `DELETE /saved-routes/{saved_route_id}` | Owning passenger + CSRF | Removes a passenger's own saved route. |
+
+### Verified map locations
+
+Public route responses expose stage coordinates only after an administrator classifies the stop as `matatu_stage` or `bus_stop`, records a coordinate source/reference, and marks the coordinates verified. Updating coordinates or stop type clears verification until an administrator verifies the new data. The admin route-stage tools show unverified values and their verification metadata. Existing coordinates are migrated as unverified; no sample map coordinates are added.
+
+The client uses React Leaflet and OpenStreetMap tiles; route polylines connect verified stops in listed sequence and are not turn-by-turn road directions.
 
 ### Dashboards
 

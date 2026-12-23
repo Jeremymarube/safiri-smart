@@ -22,7 +22,7 @@ Open [http://localhost:3000](http://localhost:3000).
 - `/reports` — submit community reports to the API
 - `/about` — product and data context
 
-Configure `NEXT_PUBLIC_API_URL` (for example `http://127.0.0.1:5000`) to load route, fare, journey, alert, report and dashboard data from the Flask API. The shared request helper includes cookies and CSRF headers for authenticated writes. Data-backed pages show an API error or configuration state rather than treating local examples as live transport data. The backend's `seed-demo` command creates explicitly unverified routes and fares as pending records; they remain hidden from passengers until reviewed.
+Configure `NEXT_PUBLIC_API_URL` (for example `http://127.0.0.1:5000`) to load route, fare, journey, alert, report and dashboard data from the Flask API. The shared request helper includes cookies and CSRF headers for authenticated writes. Data-backed pages show an API error or configuration state rather than treating local examples as live transport data. Dashboard tables do not contain seeded or mock transport records.
 
 ## Role dashboards
 

@@ -18,6 +18,11 @@ from safiri_api.models import (
     TravelAlert,
     User,
 )
+from safiri_api.provenance import (
+    clear_source_verification,
+    mark_pending_review,
+    set_source_metadata,
+)
 from safiri_api.security import approved_operator, current_user, roles_required
 from safiri_api.validation import (
     boolean,
@@ -26,6 +31,7 @@ from safiri_api.validation import (
     integer,
     json_object,
     paginated,
+    parse_iso_date,
     parse_iso_datetime,
     slugify,
     text,
@@ -35,6 +41,7 @@ api_bp = Blueprint("api", __name__, url_prefix="/api/v1")
 REPORT_TYPES = {"fare", "disruption", "safety", "other"}
 ALERT_SEVERITIES = {"information", "moderate", "high"}
 ALERT_STATUSES = {"draft", "pending", "live", "archived"}
+STAGE_TYPES = {"matatu_stage", "bus_stop"}
 
 
 def route_or_404(route_id):
@@ -42,6 +49,54 @@ def route_or_404(route_id):
     if route is None:
         raise ApiError("Route not found.", 404)
     return route
+
+
+def optional_stage_type(payload, default=None):
+    value = payload.get("stop_type", default)
+    if value in (None, ""):
+        return None
+    return choice({"stop_type": value}, "stop_type", STAGE_TYPES)
+
+
+def set_stage_coordinates(stage, payload, allow_existing=False):
+    if "latitude" not in payload and "longitude" not in payload:
+        return False
+    latitude_value = payload.get("latitude", stage.latitude if allow_existing else None)
+    longitude_value = payload.get("longitude", stage.longitude if allow_existing else None)
+    if latitude_value is None and longitude_value is None:
+        changed = stage.latitude is not None or stage.longitude is not None
+        stage.latitude = stage.longitude = None
+        return changed
+    if latitude_value is None or longitude_value is None:
+        raise ApiError("Provide both stage coordinates, or clear both.", 400)
+    try:
+        latitude = float(latitude_value)
+        longitude = float(longitude_value)
+    except (TypeError, ValueError):
+        raise ApiError("Stage coordinates must be numbers.", 400) from None
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        raise ApiError("Stage coordinates are outside valid latitude/longitude ranges.", 400)
+    changed = latitude != stage.latitude or longitude != stage.longitude
+    stage.latitude, stage.longitude = latitude, longitude
+    return changed
+
+
+def set_stage_coordinate_verification(stage, payload, verifier):
+    verified = boolean(payload, "coordinates_verified", default=False)
+    if not verified:
+        stage.coordinates_verified = False
+        stage.coordinate_source = None
+        stage.coordinates_verified_at = None
+        stage.coordinates_verified_by_id = None
+        return
+    if stage.latitude is None or stage.longitude is None:
+        raise ApiError("Add both coordinates before verifying this stop.", 400)
+    if not stage.stop_type:
+        raise ApiError("Choose whether this stop is a matatu stage or bus stop.", 400)
+    stage.coordinate_source = text(payload, "coordinate_source", max_length=300)
+    stage.coordinates_verified = True
+    stage.coordinates_verified_at = datetime.now(timezone.utc)
+    stage.coordinates_verified_by_id = verifier.id
 
 
 def public_route_query():
@@ -141,7 +196,7 @@ def create_route():
             operator = db.session.get(Operator, integer({"operator_id": operator_id}, "operator_id", minimum=1))
             if not operator:
                 raise ApiError("Operator not found.", 404)
-        status = "approved"
+        status = "pending"
     route = build_route(payload, operator=operator, creator=user, status=status)
     db.session.add(route)
     db.session.commit()
@@ -163,13 +218,21 @@ def update_route(route_id):
         "operating_hours": (120, False),
         "note": (500, False),
     }
+    route_details_changed = False
     for key, (max_length, _) in fields.items():
         if key in payload:
-            setattr(route, key, text(payload, key, max_length=max_length))
+            value = text(payload, key, max_length=max_length)
+            route_details_changed = route_details_changed or getattr(route, key) != value
+            setattr(route, key, value)
     if "slug" in payload:
         route.slug = slugify(text(payload, "slug", max_length=180))
+    if route_details_changed:
+        clear_source_verification(route)
+    source_changed = set_source_metadata(route, payload, current_user())
+    if route_details_changed or source_changed:
+        mark_pending_review(route)
     db.session.commit()
-    return jsonify({"route": route.to_dict()})
+    return jsonify({"route": route.to_dict(include_verification_metadata=True)})
 
 
 @api_bp.delete("/routes/<int:route_id>")
@@ -200,21 +263,18 @@ def create_stage(route_id):
         route=route,
         name=text(payload, "name", max_length=120),
         sequence=sequence,
+        stop_type=optional_stage_type(payload),
     )
-    latitude = payload.get("latitude")
-    longitude = payload.get("longitude")
-    if latitude is not None or longitude is not None:
-        try:
-            latitude = float(latitude)
-            longitude = float(longitude)
-        except (TypeError, ValueError):
-            raise ApiError("Stage coordinates must be numbers.", 400) from None
-        if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
-            raise ApiError("Stage coordinates are outside valid latitude/longitude ranges.", 400)
-        stage.latitude, stage.longitude = latitude, longitude
+    set_stage_coordinates(stage, payload)
+    set_stage_coordinate_verification(stage, payload, current_user())
+    set_source_metadata(stage, payload, current_user())
+    mark_pending_review(route)
     db.session.add(stage)
     db.session.commit()
-    return jsonify({"stage": stage.to_dict()}), 201
+    return jsonify({"stage": stage.to_dict(
+        include_coordinate_metadata=True,
+        include_verification_metadata=True,
+    )}), 201
 
 
 @api_bp.patch("/stages/<int:stage_id>")
@@ -224,8 +284,12 @@ def update_stage(stage_id):
     if not stage:
         raise ApiError("Stage not found.", 404)
     payload = json_object()
+    stage_name_changed = False
+    sequence_changed = False
     if "name" in payload:
-        stage.name = text(payload, "name", max_length=120)
+        name = text(payload, "name", max_length=120)
+        stage_name_changed = stage.name != name
+        stage.name = name
     if "sequence" in payload:
         sequence = integer(payload, "sequence", minimum=1)
         duplicate = Stage.query.filter_by(route_id=stage.route_id, sequence=sequence).filter(
@@ -233,25 +297,40 @@ def update_stage(stage_id):
         ).first()
         if duplicate:
             raise ApiError("A stage already uses this sequence number.", 409)
+        sequence_changed = sequence != stage.sequence
         stage.sequence = sequence
-    if "latitude" in payload or "longitude" in payload:
-        latitude_value = payload.get("latitude", stage.latitude)
-        longitude_value = payload.get("longitude", stage.longitude)
-        if latitude_value is None and longitude_value is None:
-            stage.latitude = stage.longitude = None
-        else:
-            if latitude_value is None or longitude_value is None:
-                raise ApiError("Provide both stage coordinates, or clear both.", 400)
-            try:
-                latitude = float(latitude_value)
-                longitude = float(longitude_value)
-            except (TypeError, ValueError):
-                raise ApiError("Stage coordinates must be numbers.", 400) from None
-            if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
-                raise ApiError("Stage coordinates are outside valid latitude/longitude ranges.", 400)
-            stage.latitude, stage.longitude = latitude, longitude
+    coordinates_changed = set_stage_coordinates(stage, payload, allow_existing=True)
+    next_stop_type = optional_stage_type(payload, default=stage.stop_type)
+    stop_type_changed = next_stop_type != stage.stop_type
+    stage.stop_type = next_stop_type
+    if stage_name_changed:
+        clear_source_verification(stage)
+    if coordinates_changed or stop_type_changed:
+        stage.coordinates_verified = False
+        stage.coordinate_source = None
+        stage.coordinates_verified_at = None
+        stage.coordinates_verified_by_id = None
+    coordinates_verified_before = stage.coordinates_verified
+    if "coordinates_verified" in payload:
+        set_stage_coordinate_verification(stage, payload, current_user())
+    elif "coordinate_source" in payload and stage.coordinates_verified:
+        raise ApiError("Re-verify the coordinates when changing their source.", 400)
+    source_changed = set_source_metadata(stage, payload, current_user())
+    if (
+        stage_name_changed
+        or sequence_changed
+        or coordinates_changed
+        or stop_type_changed
+        or source_changed
+        or coordinates_verified_before != stage.coordinates_verified
+    ):
+        mark_pending_review(stage.route)
     db.session.commit()
-    return jsonify({"stage": stage.to_dict()})
+    return jsonify({"stage": stage.to_dict(
+        include_coordinate_metadata=True,
+        include_verification_metadata=True,
+    )})
+
 
 
 @api_bp.delete("/stages/<int:stage_id>")
@@ -260,6 +339,7 @@ def delete_stage(stage_id):
     stage = db.session.get(Stage, stage_id)
     if not stage:
         raise ApiError("Stage not found.", 404)
+    mark_pending_review(stage.route)
     db.session.delete(stage)
     db.session.commit()
     return "", 204
@@ -290,7 +370,7 @@ def create_fare(route_id):
         status = "pending"
     else:
         operator = route.operator
-        status = "approved"
+        status = "pending"
     payload = json_object()
     min_fare = integer(payload, "min_fare", minimum=1, maximum=100000)
     max_fare = integer(payload, "max_fare", minimum=1, maximum=100000)
@@ -305,9 +385,17 @@ def create_fare(route_id):
         submitted_by_id=user.id,
         status=status,
     )
+    source_payload = payload if user.role == "admin" else {
+        key: value
+        for key, value in payload.items()
+        if key != "source_verified"
+    }
+    set_source_metadata(fare, source_payload, user)
     db.session.add(fare)
     db.session.commit()
-    return jsonify({"fare": fare.to_dict()}), 201
+    return jsonify({"fare": fare.to_dict(
+        include_verification_metadata=user.role == "admin",
+    )}), 201
 
 
 @api_bp.get("/alerts")

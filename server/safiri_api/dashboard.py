@@ -1,4 +1,5 @@
 from flask import Blueprint, jsonify
+from sqlalchemy import case
 
 from safiri_api.errors import ApiError
 from safiri_api.models import (
@@ -149,12 +150,24 @@ def passenger_dashboard(user):
 
 
 def admin_dashboard(user):
-    routes = Route.query.order_by(Route.created_at.desc()).limit(20).all()
-    fares = Fare.query.order_by(Fare.created_at.desc()).limit(20).all()
-    operators = Operator.query.order_by(Operator.created_at.desc()).limit(20).all()
+    routes = Route.query.order_by(
+        case((Route.status == "pending", 0), else_=1),
+        Route.created_at.desc(),
+    ).limit(20).all()
+    fares = Fare.query.order_by(
+        case((Fare.status == "pending", 0), else_=1),
+        Fare.created_at.desc(),
+    ).limit(20).all()
+    operators = Operator.query.order_by(
+        case((Operator.approval_status == "pending", 0), else_=1),
+        Operator.created_at.desc(),
+    ).limit(20).all()
     reports = Report.query.order_by(Report.created_at.desc()).limit(20).all()
     alerts = TravelAlert.query.order_by(TravelAlert.created_at.desc()).limit(20).all()
     users = User.query.order_by(User.created_at.desc()).limit(20).all()
+    pending_operators = Operator.query.filter_by(approval_status="pending").count()
+    pending_routes = Route.query.filter_by(status="pending").count()
+    pending_route_submissions = RouteSubmission.query.filter_by(status="pending").count()
     pending_fares = Fare.query.filter_by(status="pending").count()
     pending_reports = Report.query.filter_by(moderation_status="pending").count()
     active_routes = Route.query.filter_by(status="approved").count()
@@ -165,11 +178,34 @@ def admin_dashboard(user):
         if fare.status == "pending":
             activity.append({
                 "title": f"Fare update · {fare.route.name}",
-                "detail": f"Submitted by {fare.operator.name if fare.operator else 'an operator'}",
+                "detail": f"Submitted by {fare.operator.name if fare.operator else 'an operator'} · Awaiting review",
                 "time": display_time(fare.created_at),
                 "icon": "wallet",
             })
             break
+    for route in routes:
+        if route.status == "pending":
+            activity.append({
+                "title": f"Route listing · {route.route_number} · {route.name}",
+                "detail": "Awaiting administrator review",
+                "time": display_time(route.created_at),
+                "icon": "map",
+            })
+            break
+    pending_submission = RouteSubmission.query.filter_by(status="pending").order_by(
+        RouteSubmission.created_at.desc()
+    ).first()
+    if pending_submission:
+        activity.append({
+            "title": (
+                f"Route update · {pending_submission.route.route_number}"
+                if pending_submission.route
+                else f"New route submission · {pending_submission.id}"
+            ),
+            "detail": f"Submitted by {pending_submission.operator.name} · Awaiting review",
+            "time": display_time(pending_submission.created_at),
+            "icon": "map",
+        })
     for report in reports:
         if report.moderation_status == "pending":
             activity.append({
@@ -199,6 +235,9 @@ def admin_dashboard(user):
         "overview": overview("admin", [
             {"label": "Registered users", "value": active_users, "note": "Active accounts", "icon": "users"},
             {"label": "Active routes", "value": active_routes, "note": "Publicly approved listings", "icon": "map"},
+            {"label": "New operator sign-ups", "value": pending_operators, "note": "Awaiting administrator approval", "icon": "bus"},
+            {"label": "Routes awaiting review", "value": pending_routes, "note": "Pending route listings", "icon": "map"},
+            {"label": "Route updates to review", "value": pending_route_submissions, "note": "Operator route changes", "icon": "send"},
             {"label": "Reports to review", "value": pending_reports, "note": "Awaiting moderation", "icon": "flag"},
             {"label": "Fare submissions", "value": pending_fares, "note": "Awaiting verification", "icon": "wallet"},
         ], "Needs your attention", activity),
@@ -208,11 +247,58 @@ def admin_dashboard(user):
                 for account in users
             ],
             "routes": [
-                {"route": f"{route.route_number} · {route.name}", "stages": f"{len(route.stages)} stages", "operator": route.operator.name if route.operator else "Unassigned", "status": route.status.replace("_", " ").title(), "route_id": route.id}
+                {
+                    "route": f"{route.route_number} · {route.name}",
+                    "stages": f"{len(route.stages)} stages",
+                    "operator": route.operator.name if route.operator else "Unassigned",
+                    "status": route.status.replace("_", " ").title(),
+                    "route_id": route.id,
+                    "source_reference": route.source_reference,
+                    "source_date": route.source_date.isoformat() if route.source_date else "",
+                    "verification_status": (
+                        "Verified"
+                        if route.source_verified_at
+                        and route.stages
+                        and all(stage.source_verified_at for stage in route.stages)
+                        else "Pending verification"
+                    ),
+                }
                 for route in routes
             ],
+            "submissions": [
+                {
+                    "submission": (
+                        submission.route.name
+                        if submission.route
+                        else f"New route #{submission.id}"
+                    ),
+                    "type": submission.submission_type.title(),
+                    "operator": submission.operator.name,
+                    "submitted": display_time(submission.created_at),
+                    "status": submission.status.title(),
+                    "submission_id": submission.id,
+                    "route_id": submission.route_id,
+                }
+                for submission in RouteSubmission.query.order_by(
+                    case((RouteSubmission.status == "pending", 0), else_=1),
+                    RouteSubmission.created_at.desc(),
+                ).limit(20).all()
+            ],
             "fares": [
-                {"route": fare.route.name, "operator": fare.operator.name if fare.operator else "SafiriSmart", "fare": display_fare(fare), "submitted": display_time(fare.created_at), "status": fare.status.title(), "fare_id": fare.id}
+                {
+                    "route": fare.route.name,
+                    "operator": fare.operator.name if fare.operator else "SafiriSmart",
+                    "fare": display_fare(fare),
+                    "submitted": display_time(fare.created_at),
+                    "status": fare.status.title(),
+                    "fare_id": fare.id,
+                    "min_fare": fare.min_fare,
+                    "max_fare": fare.max_fare,
+                    "note": fare.note,
+                    "source_reference": fare.source_reference,
+                    "source_date": fare.source_date.isoformat() if fare.source_date else "",
+                    "verification_status": "Verified" if fare.source_verified_at else "Pending verification",
+                }
                 for fare in fares
             ],
             "operators": [

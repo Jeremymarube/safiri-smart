@@ -22,13 +22,13 @@ export default function AboutPage() {
             <div className="card detail-card">
               <h2>Useful information, with context</h2>
               <p className="form-hint" style={{ fontSize: 14 }}>
-                Route stages, fare ranges and community updates can help make a trip easier to plan. Transport details can change quickly, so SafiriSmart labels estimates clearly and encourages commuters to confirm locally.
+                Route stages and fares are shown only when their sources have been checked. Transport details can change quickly, so always confirm current service information with the operator.
               </p>
             </div>
             <div className="card detail-card">
-              <h2>Nairobi first. More cities in time.</h2>
+              <h2>Sources before assumptions.</h2>
               <p className="form-hint" style={{ fontSize: 14 }}>
-                This MVP uses illustrative Nairobi sample data. The service layer is kept separate from the interface so a verified transport data source can be connected as the product grows.
+                Historical route records are not treated as current services. New listings remain unpublished until route and stage details have sources and pass administrator review; unsupported fares and coordinates are not added.
               </p>
             </div>
           </div>
@@ -38,7 +38,7 @@ export default function AboutPage() {
               <h2 style={{ marginTop: 17 }}>Travel with care</h2>
               <p className="form-hint">Information here is not a substitute for official operator or emergency guidance.</p>
             </div>
-            <Link className="btn" href="/routes">Explore sample routes <Icon name="arrowRight" size={16} /></Link>
+            <Link className="btn" href="/routes">Explore reviewed routes <Icon name="arrowRight" size={16} /></Link>
           </aside>
         </div>
       </section>

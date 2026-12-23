@@ -26,7 +26,7 @@ export const metadata = {
     template: "%s | SafiriSmart",
   },
   description:
-    "Plan Nairobi matatu journeys, compare illustrative fares and check community travel updates with SafiriSmart.",
+    "Plan Nairobi public transport journeys using reviewed routes and source-verified fare information with SafiriSmart.",
 };
 
 export default function RootLayout({ children }) {

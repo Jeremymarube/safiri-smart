@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Icon from "../ui/Icon";
 import JourneyResults from "./JourneyResults";
+import RouteMap from "../routes/RouteMap";
 import { fetchJourneyOptions, fetchRoutes, getRouteLocations } from "../../services/routeService";
 import { isApiConfigured } from "../../services/api";
 
@@ -11,6 +12,9 @@ export default function JourneyForm({ initialOrigin, initialDestination }) {
   const [destination, setDestination] = useState(initialDestination || "");
   const [searched, setSearched] = useState(Boolean(initialOrigin && initialDestination));
   const [locations, setLocations] = useState([]);
+  const [mapRoutes, setMapRoutes] = useState([]);
+  const [mapLoading, setMapLoading] = useState(isApiConfigured);
+  const [mapError, setMapError] = useState("");
   const [routes, setRoutes] = useState([]);
   const [loading, setLoading] = useState(isApiConfigured && Boolean(initialOrigin && initialDestination));
   const [error, setError] = useState("");
@@ -19,10 +23,16 @@ export default function JourneyForm({ initialOrigin, initialDestination }) {
     let active = true;
     fetchRoutes()
       .then((items) => {
-        if (active) setLocations(getRouteLocations(items));
+        if (active) {
+          setMapRoutes(items);
+          setLocations(getRouteLocations(items));
+        }
       })
       .catch((requestError) => {
-        if (active) setError(requestError instanceof Error ? requestError.message : "Route locations could not be loaded.");
+        if (active) setMapError(requestError instanceof Error ? requestError.message : "Route locations could not be loaded.");
+      })
+      .finally(() => {
+        if (active) setMapLoading(false);
       });
     return () => {
       active = false;
@@ -112,6 +122,27 @@ export default function JourneyForm({ initialOrigin, initialDestination }) {
           <p className="form-hint">{loading ? "Finding route options…" : "Options use reviewed route listings, not live directions."}</p>
         </div>
       </form>
+
+      <section className="card detail-card journey-map-selection" aria-labelledby="journey-map-title">
+        <div>
+          <h2 id="journey-map-title">Choose your stops on the map</h2>
+          <p>Select a verified stop marker and choose whether it is your starting point or destination.</p>
+        </div>
+        <RouteMap
+          destination={destination}
+          error={mapError}
+          height={400}
+          loading={mapLoading}
+          onSelectLocation={(stage, type) => {
+            if (type === "origin") setOrigin(stage.name);
+            else setDestination(stage.name);
+            setError("");
+          }}
+          origin={origin}
+          routes={mapRoutes}
+          selectionMode
+        />
+      </section>
 
       {searched && (
         <section aria-live="polite" style={{ marginTop: 30 }}>

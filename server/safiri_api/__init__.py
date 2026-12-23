@@ -39,14 +39,14 @@ def create_app(test_config=None):
     from safiri_api.dashboard import dashboard_bp
     from safiri_api.models import RevokedSession
     from safiri_api.operator import operator_bp
-    from safiri_api.seed import register_seed_command
+    from safiri_api.cli import register_cli_commands
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(operator_bp)
-    register_seed_command(app)
+    register_cli_commands(app)
     register_error_handlers(app)
 
     @jwt.unauthorized_loader
@@ -70,7 +70,14 @@ def create_app(test_config=None):
         session_id = payload.get("sid")
         if not session_id:
             return True
-        return RevokedSession.query.filter_by(session_id=session_id).first() is not None
+        if RevokedSession.query.filter_by(session_id=session_id).first() is not None:
+            return True
+        try:
+            user_id = int(payload.get("sub"))
+        except (TypeError, ValueError):
+            return True
+        user = db.session.get(models.User, user_id)
+        return user is None or not user.is_active
 
     @app.errorhandler(IntegrityError)
     def handle_integrity_error(error):

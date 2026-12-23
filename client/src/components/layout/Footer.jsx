@@ -31,6 +31,7 @@ export default function Footer() {
             <div className="footer-links">
               <Link href="/reports">Report an issue</Link>
               <Link href="/about">About SafiriSmart</Link>
+              <Link href="/privacy-policy">Privacy policy</Link>
             </div>
           </div>
         </div>

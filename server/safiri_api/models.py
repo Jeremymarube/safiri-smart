@@ -41,6 +41,15 @@ class User(db.Model):
         default="passenger",
     )
     is_active = db.Column(db.Boolean, nullable=False, default=True)
+    preferences = db.Column(
+        db.JSON,
+        nullable=False,
+        default=dict,
+        server_default=db.text("'{}'"),
+    )
+    avatar_data = db.Column(db.LargeBinary)
+    avatar_mime_type = db.Column(db.String(32))
+    avatar_updated_at = db.Column(db.DateTime(timezone=True))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
 
     role_record = db.relationship(
@@ -71,6 +80,9 @@ class User(db.Model):
             "email": self.email,
             "role": self.role,
             "is_active": self.is_active,
+            "preferences": self.preferences or {},
+            "has_avatar": self.avatar_data is not None,
+            "avatar_updated_at": self.avatar_updated_at.isoformat() if self.avatar_updated_at else None,
             "created_at": self.created_at.isoformat(),
         }
         if self.operator_profile:
@@ -120,7 +132,7 @@ class Route(db.Model):
     __tablename__ = "routes"
     __table_args__ = (
         db.CheckConstraint(
-            "status IN ('pending', 'approved', 'rejected')",
+            "status IN ('pending', 'approved', 'rejected', 'archived')",
             name="ck_routes_status",
         ),
     )
@@ -136,6 +148,13 @@ class Route(db.Model):
     operating_hours = db.Column(db.String(120), nullable=False, default="Check with operator")
     note = db.Column(db.String(500), nullable=False, default="")
     status = db.Column(db.String(20), nullable=False, default="pending")
+    source_reference = db.Column(db.String(500))
+    source_date = db.Column(db.Date)
+    source_verified_at = db.Column(db.DateTime(timezone=True))
+    source_verified_by_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+    )
     operator_id = db.Column(db.Integer, db.ForeignKey("operators.id", ondelete="SET NULL"))
     created_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
     reviewed_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
@@ -144,6 +163,7 @@ class Route(db.Model):
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
 
     operator = db.relationship("Operator", back_populates="routes")
+    source_verifier = db.relationship("User", foreign_keys=[source_verified_by_id])
     creator = db.relationship("User", foreign_keys=[created_by_id])
     reviewer = db.relationship("User", foreign_keys=[reviewed_by_id])
     stages = db.relationship(
@@ -156,7 +176,13 @@ class Route(db.Model):
     journeys = db.relationship("Journey", back_populates="route")
     saved_by = db.relationship("SavedRoute", back_populates="route", cascade="all, delete-orphan")
 
-    def to_dict(self, include_stages=True, include_fare=True):
+    def to_dict(
+        self,
+        include_stages=True,
+        include_fare=True,
+        include_coordinate_metadata=False,
+        include_verification_metadata=False,
+    ):
         result = {
             "id": self.id,
             "slug": self.slug,
@@ -169,16 +195,30 @@ class Route(db.Model):
             "operating_hours": self.operating_hours,
             "note": self.note,
             "status": self.status,
+            "source_reference": self.source_reference,
+            "source_date": self.source_date.isoformat() if self.source_date else None,
+            "source_verified_at": self.source_verified_at.isoformat() if self.source_verified_at else None,
+            "verification_status": "verified" if self.source_verified_at else "pending",
             "operator_id": self.operator_id,
             "reviewed_at": self.reviewed_at.isoformat() if self.reviewed_at else None,
             "created_at": self.created_at.isoformat(),
             "updated_at": self.updated_at.isoformat(),
         }
         if include_stages:
-            result["stages"] = [stage.to_dict() for stage in self.stages]
+            result["stages"] = [
+                stage.to_dict(
+                    include_coordinate_metadata=include_coordinate_metadata,
+                    include_verification_metadata=include_verification_metadata,
+                )
+                for stage in self.stages
+            ]
         if include_fare:
             fare = self.current_fare()
-            result["fare"] = fare.to_dict() if fare else None
+            result["fare"] = fare.to_dict(
+                include_verification_metadata=include_verification_metadata,
+            ) if fare else None
+        if include_verification_metadata:
+            result["source_verified_by_id"] = self.source_verified_by_id
         return result
 
     def current_fare(self):
@@ -191,7 +231,19 @@ class Route(db.Model):
 
 class Stage(db.Model):
     __tablename__ = "stages"
-    __table_args__ = (db.UniqueConstraint("route_id", "sequence", name="uq_stage_route_sequence"),)
+    __table_args__ = (
+        db.UniqueConstraint("route_id", "sequence", name="uq_stage_route_sequence"),
+        db.CheckConstraint(
+            "stop_type IS NULL OR stop_type IN ('matatu_stage', 'bus_stop')",
+            name="ck_stages_stop_type",
+        ),
+        db.CheckConstraint(
+            "coordinates_verified = false OR (latitude IS NOT NULL AND longitude IS NOT NULL "
+            "AND stop_type IS NOT NULL AND coordinate_source IS NOT NULL "
+            "AND coordinates_verified_at IS NOT NULL)",
+            name="ck_stages_verified_coordinates",
+        ),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     route_id = db.Column(db.Integer, db.ForeignKey("routes.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -199,19 +251,61 @@ class Stage(db.Model):
     sequence = db.Column(db.Integer, nullable=False)
     latitude = db.Column(db.Numeric(9, 6))
     longitude = db.Column(db.Numeric(9, 6))
+    stop_type = db.Column(db.String(20))
+    coordinates_verified = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=False,
+        server_default=db.false(),
+    )
+    coordinate_source = db.Column(db.String(300))
+    coordinates_verified_at = db.Column(db.DateTime(timezone=True))
+    coordinates_verified_by_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+    )
+    source_reference = db.Column(db.String(500))
+    source_date = db.Column(db.Date)
+    source_verified_at = db.Column(db.DateTime(timezone=True))
+    source_verified_by_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+    )
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
 
     route = db.relationship("Route", back_populates="stages")
+    coordinates_verified_by = db.relationship("User", foreign_keys=[coordinates_verified_by_id])
+    source_verifier = db.relationship("User", foreign_keys=[source_verified_by_id])
 
-    def to_dict(self):
-        return {
+    def to_dict(
+        self,
+        include_coordinate_metadata=False,
+        include_verification_metadata=False,
+    ):
+        is_verified = self.coordinates_verified
+        result = {
             "id": self.id,
             "route_id": self.route_id,
             "name": self.name,
             "sequence": self.sequence,
-            "latitude": float(self.latitude) if self.latitude is not None else None,
-            "longitude": float(self.longitude) if self.longitude is not None else None,
+            "latitude": float(self.latitude) if self.latitude is not None and (is_verified or include_coordinate_metadata) else None,
+            "longitude": float(self.longitude) if self.longitude is not None and (is_verified or include_coordinate_metadata) else None,
+            "stop_type": self.stop_type if is_verified or include_coordinate_metadata else None,
+            "coordinates_verified": is_verified,
+            "source_reference": self.source_reference,
+            "source_date": self.source_date.isoformat() if self.source_date else None,
+            "source_verified_at": self.source_verified_at.isoformat() if self.source_verified_at else None,
+            "verification_status": "verified" if self.source_verified_at else "pending",
         }
+        if include_coordinate_metadata:
+            result.update({
+                "coordinate_source": self.coordinate_source,
+                "coordinates_verified_at": self.coordinates_verified_at.isoformat() if self.coordinates_verified_at else None,
+                "coordinates_verified_by_id": self.coordinates_verified_by_id,
+            })
+        if include_verification_metadata:
+            result["source_verified_by_id"] = self.source_verified_by_id
+        return result
 
 
 class Fare(db.Model):
@@ -233,6 +327,13 @@ class Fare(db.Model):
     note = db.Column(db.String(500), nullable=False, default="")
     submitted_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
     reviewed_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    source_reference = db.Column(db.String(500))
+    source_date = db.Column(db.Date)
+    source_verified_at = db.Column(db.DateTime(timezone=True))
+    source_verified_by_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+    )
     effective_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
     reviewed_at = db.Column(db.DateTime(timezone=True))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
@@ -241,9 +342,10 @@ class Fare(db.Model):
     operator = db.relationship("Operator", back_populates="fares")
     submitter = db.relationship("User", foreign_keys=[submitted_by_id])
     reviewer = db.relationship("User", foreign_keys=[reviewed_by_id])
+    source_verifier = db.relationship("User", foreign_keys=[source_verified_by_id])
 
-    def to_dict(self):
-        return {
+    def to_dict(self, include_verification_metadata=False):
+        result = {
             "id": self.id,
             "route_id": self.route_id,
             "operator_id": self.operator_id,
@@ -252,10 +354,17 @@ class Fare(db.Model):
             "currency": "KES",
             "status": self.status,
             "note": self.note,
+            "source_reference": self.source_reference,
+            "source_date": self.source_date.isoformat() if self.source_date else None,
+            "source_verified_at": self.source_verified_at.isoformat() if self.source_verified_at else None,
+            "verification_status": "verified" if self.source_verified_at else "pending",
             "effective_at": self.effective_at.isoformat(),
             "created_at": self.created_at.isoformat(),
             "reviewed_at": self.reviewed_at.isoformat() if self.reviewed_at else None,
         }
+        if include_verification_metadata:
+            result["source_verified_by_id"] = self.source_verified_by_id
+        return result
 
 
 class TravelAlert(db.Model):

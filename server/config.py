@@ -21,7 +21,7 @@ class Config:
     JWT_ACCESS_CSRF_COOKIE_PATH = "/"
     JWT_REFRESH_CSRF_COOKIE_PATH = "/"
 
-    MAX_CONTENT_LENGTH = 1024 * 1024
+    MAX_CONTENT_LENGTH = 2 * 1024 * 1024
     CORS_ORIGINS = [
         origin.strip()
         for origin in os.getenv(

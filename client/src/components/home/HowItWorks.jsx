@@ -9,7 +9,7 @@ const steps = [
   {
     icon: "mapPin",
     title: "Know what to expect",
-    description: "Check common stages, journey times and an illustrative fare range before you leave.",
+    description: "Check listed stages and fare information only where a source has been verified.",
   },
   {
     icon: "info",

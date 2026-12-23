@@ -22,8 +22,9 @@ function csrfToken(path) {
 async function sendRequest(path, options) {
   const method = (options.method || "GET").toUpperCase();
   const headers = new Headers(options.headers);
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
   headers.set("Accept", "application/json");
-  if (options.body && !headers.has("Content-Type")) {
+  if (options.body && !isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
   if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
@@ -76,4 +77,12 @@ export async function apiRequest(path, options = {}) {
   }
 
   return payload;
+}
+
+export function apiFileUrl(path) {
+  if (!API_BASE_URL) {
+    throw new Error("Set NEXT_PUBLIC_API_URL before loading account files.");
+  }
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  return `${API_ORIGIN}${normalizedPath}`;
 }

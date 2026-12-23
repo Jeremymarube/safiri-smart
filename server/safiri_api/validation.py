@@ -1,5 +1,5 @@
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from flask import request
 
@@ -83,6 +83,17 @@ def parse_iso_datetime(value, key="travel_date"):
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed
+
+
+def parse_iso_date(value, key="source_date"):
+    if value in (None, ""):
+        return None
+    if not isinstance(value, str):
+        raise ApiError(f"'{key}' must be an ISO 8601 date.", 400)
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise ApiError(f"'{key}' must be an ISO 8601 date.", 400) from None
 
 
 def slugify(value):

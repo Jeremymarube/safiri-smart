@@ -40,6 +40,13 @@ export default function JourneyResults({ routes, origin, destination }) {
 
   return (
     <div className="alert-list">
+      <section className="card detail-card journey-comparison-map" aria-labelledby="journey-comparison-map-title">
+        <div>
+          <h3 id="journey-comparison-map-title">Compare route options</h3>
+          <p>Each color shows an approved option with verified stop coordinates.</p>
+        </div>
+        <RouteMap height={400} routes={routes} />
+      </section>
       {routes.map((route) => (
         <article className="card detail-card" key={route.slug}>
           <div className="route-card-top">
@@ -52,17 +59,14 @@ export default function JourneyResults({ routes, origin, destination }) {
           <p className="form-hint">{origin} → {destination} · {route.duration}</p>
           <div className="info-list" style={{ marginTop: 15 }}>
             <div className="info-row">
-              <span>Last reviewed fare estimate</span>
+              <span>Verified fare range</span>
               <strong>{route.fareMin > 0 && route.fareMax > 0 ? `KSh ${route.fareMin}–${route.fareMax}` : "Not available"}</strong>
             </div>
             <div className="info-row">
               <span>Route stages</span>
-              <strong>{route.via.join(" · ")}</strong>
+              <strong>{route.via.join(" · ") || "Stage details unavailable"}</strong>
             </div>
           </div>
-          {route.stages?.filter((stage) => Number.isFinite(stage.latitude) && Number.isFinite(stage.longitude)).length >= 2 && (
-            <RouteMap stages={route.stages} />
-          )}
           <Link className="text-link" href={`/routes/${route.slug}`} style={{ marginTop: 16 }}>
             View route details <Icon name="arrowRight" size={15} />
           </Link>

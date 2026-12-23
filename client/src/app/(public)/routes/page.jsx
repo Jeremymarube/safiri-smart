@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import RouteCard from "../../../components/routes/RouteCard";
+import RouteMap from "../../../components/routes/RouteMap";
 import Icon from "../../../components/ui/Icon";
 import { fetchRoutes, findRoutes } from "../../../services/routeService";
 
@@ -47,7 +48,7 @@ export default function RoutesPage() {
               <Icon name="search" size={19} />
               <input
                 type="search"
-                placeholder="Try Westlands, Karen or route 46"
+                placeholder="Try a stage, destination or route number"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
@@ -56,6 +57,13 @@ export default function RoutesPage() {
               {routes.length} {routes.length === 1 ? "route" : "routes"}
             </p>
           </div>
+          <section className="card detail-card route-discovery-map" aria-labelledby="route-discovery-map-title">
+            <div>
+              <h2 id="route-discovery-map-title">Explore routes on the map</h2>
+              <p>Only stops with coordinates verified by an administrator are shown.</p>
+            </div>
+            <RouteMap error={error} height={430} loading={loading} routes={routes} />
+          </section>
           {error && <p className="form-error" role="alert">{error}</p>}
           {loading ? (
             <p className="card detail-card" role="status">Loading route listings…</p>

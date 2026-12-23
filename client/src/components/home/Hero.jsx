@@ -36,7 +36,7 @@ export default function Hero() {
           </div>
           <div className="hero-note">
             <Icon name="info" size={15} />
-            Illustrative community information — confirm details before travel
+            Route and fare details need verified sources — confirm service locally
           </div>
         </div>
         <div className="hero-art">
